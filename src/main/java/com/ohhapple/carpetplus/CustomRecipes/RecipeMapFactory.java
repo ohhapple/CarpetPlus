@@ -20,46 +20,77 @@
 
 package com.ohhapple.carpetplus.CustomRecipes;
 
-import com.google.common.collect.ArrayListMultimap;
-import com.google.common.collect.Multimap;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeMap;
-import net.minecraft.world.item.crafting.RecipeType;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 public final class RecipeMapFactory {
-    private static final Constructor<RecipeMap> CONSTRUCTOR;
-
-    static {
-        try {
-            CONSTRUCTOR = RecipeMap.class.getDeclaredConstructor(Multimap.class, Map.class);
-            CONSTRUCTOR.setAccessible(true);
-        } catch (NoSuchMethodException exception) {
-            throw new ExceptionInInitializerError(exception);
-        }
-    }
-
     private RecipeMapFactory() {
     }
 
     public static RecipeMap create(Collection<RecipeHolder<?>> holders) {
-        Multimap<RecipeType<?>, RecipeHolder<?>> byType = ArrayListMultimap.create();
-        Map<ResourceKey<Recipe<?>>, RecipeHolder<?>> byKey = new HashMap<>();
-        for (RecipeHolder<?> holder : holders) {
-            byType.put(holder.value().getType(), holder);
-            byKey.put(holder.id(), holder);
+        return RecipeMap.create(new RecipeHolderLookup(holders));
+    }
+
+    private static final class RecipeHolderLookup implements HolderLookup<Recipe<?>> {
+        private final List<Holder.Reference<Recipe<?>>> elements;
+        private final Map<ResourceKey<Recipe<?>>, Holder.Reference<Recipe<?>>> byKey;
+
+        private RecipeHolderLookup(Collection<RecipeHolder<?>> holders) {
+            List<Holder.Reference<Recipe<?>>> elements = new ArrayList<>(holders.size());
+            Map<ResourceKey<Recipe<?>>, Holder.Reference<Recipe<?>>> byKey = new LinkedHashMap<>(holders.size());
+
+            for (RecipeHolder<?> holder : holders) {
+                Holder.Reference<Recipe<?>> reference = new RecipeReference(this, holder.id(), holder.value());
+                elements.add(reference);
+                byKey.put(holder.id(), reference);
+            }
+
+            this.elements = List.copyOf(elements);
+            this.byKey = Map.copyOf(byKey);
         }
-        try {
-            return CONSTRUCTOR.newInstance(byType, byKey);
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException exception) {
-            throw new IllegalStateException("Unable to create a merged recipe map", exception);
+
+        @Override
+        public Optional<Holder.Reference<Recipe<?>>> get(ResourceKey<Recipe<?>> key) {
+            return Optional.ofNullable(this.byKey.get(key));
+        }
+
+        @Override
+        public Optional<HolderSet.Named<Recipe<?>>> get(TagKey<Recipe<?>> tag) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Stream<Holder.Reference<Recipe<?>>> listElements() {
+            return this.elements.stream();
+        }
+
+        @Override
+        public Stream<HolderSet.Named<Recipe<?>>> listTags() {
+            return Stream.empty();
+        }
+    }
+
+    private static final class RecipeReference extends Holder.Reference<Recipe<?>> {
+        private RecipeReference(
+                HolderLookup<Recipe<?>> owner,
+                ResourceKey<Recipe<?>> key,
+                Recipe<?> recipe
+        ) {
+            super(Holder.Reference.Type.STAND_ALONE, owner, key, recipe);
         }
     }
 }
