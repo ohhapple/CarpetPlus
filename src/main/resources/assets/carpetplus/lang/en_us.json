@@ -1,6 +1,8 @@
 {
 
   "carpet.category.ohhapple": "ohhapple",
+  "key.carpetplus.open_rule_menu": "Open Carpet rule menu",
+  "key.category.carpetplus.rules": "CarpetPlus",
 
 "carpet.rule.SuperWindCharge.name": "Wind Bullet Rasengan Shuriken",
   "carpet.rule.SuperWindCharge.desc": "Wind Bullet Rasengan Shuriken. 风弹螺旋丸手里剑",
@@ -29,6 +31,8 @@
   "carpet.rule.CarpetPlusNetwork.desc": "After turning it on, you can use the CarpetPlus-related network protocol processing function. CarpetPlus网络协议处理总开关",
   "carpet.rule.GetPlayerFps.name": "getServerPlayerFPS",
   "carpet.rule.GetPlayerFps.desc": "etServerPlayerFPS. 获取服务器玩家FPS",
+  "carpet.rule.GetPlayerModList.name": "getPlayerModList",
+  "carpet.rule.GetPlayerModList.desc": "Show the loaded mod list for an online player",
   "carpet.rule.AmethystShardMusicChannel.name": "amethystFragmentMusicChannel",
   "carpet.rule.AmethystShardMusicChannel.desc": "amethystFragmentMusicChannel. 紫水晶音乐频道"
 }

@@ -21,6 +21,7 @@
 package com.ohhapple.carpetplus.utils.music;
 
 import com.ohhapple.carpetplus.utils.MinecraftServerUtil;
+import com.ohhapple.carpetplus.utils.PlayerUtil;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -209,16 +210,18 @@ public final class MusicChannelManager {
     public static synchronized boolean control(UUID playerId, ControlAction action,
                                                String entryId, long positionMillis) {
         Channel channel = channelFor(playerId);
-        if (channel == null || !channel.ownerId.equals(playerId)
-                || channel.currentEntryId == null) {
+        if (channel == null) {
             return false;
         }
         return switch (action) {
-            case PLAY -> channel.playEntry(entryId);
-            case NEXT -> channel.next(true);
-            case PREVIOUS -> channel.previous();
-            case TOGGLE_PLAYBACK -> channel.togglePlayback();
-            case SEEK -> channel.seek(positionMillis);
+            case PLAY -> channel.canPlayEntry(playerId, entryId)
+                    && channel.playEntry(entryId);
+            case NEXT -> channel.ownerId.equals(playerId) && channel.next(true);
+            case PREVIOUS -> channel.ownerId.equals(playerId) && channel.previous();
+            case TOGGLE_PLAYBACK -> channel.canControlCurrent(playerId)
+                    && channel.togglePlayback();
+            case SEEK -> channel.canControlCurrent(playerId)
+                    && channel.seek(positionMillis);
             default -> false;
         };
     }
@@ -279,6 +282,25 @@ public final class MusicChannelManager {
             }
         }
         return players;
+    }
+
+    public static synchronized List<MusicChannelMember> memberSnapshot(String channelId) {
+        Channel channel = CHANNELS.get(channelId);
+        if (channel == null) {
+            return List.of();
+        }
+        List<MusicChannelMember> members = new ArrayList<>(channel.members.size());
+        for (UUID memberId : channel.members) {
+            ServerPlayer player = PlayerUtil.getServerPlayerEntity(memberId);
+            if (player != null) {
+                members.add(new MusicChannelMember(
+                        memberId,
+                        PlayerUtil.getName(player),
+                        channel.ownerId.equals(memberId)
+                ));
+            }
+        }
+        return List.copyOf(members);
     }
 
     private static Channel channelFor(UUID playerId) {
@@ -471,6 +493,19 @@ public final class MusicChannelManager {
         private MusicChannelQueueItem currentItem() {
             int index = indexOf(currentEntryId);
             return index < 0 ? null : items.get(index);
+        }
+
+        private boolean canControlCurrent(UUID playerId) {
+            MusicChannelQueueItem current = currentItem();
+            return current != null
+                    && (ownerId.equals(playerId) || current.addedBy().equals(playerId));
+        }
+
+        private boolean canPlayEntry(UUID playerId, String entryId) {
+            int index = indexOf(entryId);
+            return index >= 0
+                    && (ownerId.equals(playerId)
+                    || items.get(index).addedBy().equals(playerId));
         }
 
         private int indexOf(String entryId) {

@@ -57,11 +57,12 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void carpetplus$enforceMusicRule(CallbackInfo callbackInfo) {
-        if (CarpetPlusSettings.AmethystShardMusicChannel) {
+        CarpetPLUSClient.getInstance().onClientTick();
+        Minecraft client = (Minecraft) (Object) this;
+        if (CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
             return;
         }
         MusicChannelClientState.clear();
-        Minecraft client = (Minecraft) (Object) this;
         MusicSearchScreen musicScreen = client.gui != null
                 && client.gui.screen() instanceof MusicSearchScreen screen ? screen : null;
         if (!MusicPlayer.isActive() && MusicQueue.isEmpty() && musicScreen == null) {

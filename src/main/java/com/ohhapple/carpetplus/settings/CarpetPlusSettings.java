@@ -32,6 +32,8 @@ import static com.ohhapple.carpetplus.settings.PLUSRuleCategory.PLUS_NETWORK;
 
 public class CarpetPlusSettings
 {
+    private static volatile Boolean syncedAmethystShardMusicChannel;
+
     public enum ComparatorOptions {
         VANILLA,
         BEHIND,
@@ -153,8 +155,22 @@ public class CarpetPlusSettings
     )
     public static String GetPlayerFps = "false";
     @Rule(
-            categories = {OHHAPPLE, CLIENT}
+            options = {"0", "1", "2", "3", "4", "ops", "true", "false"},
+            categories = {OHHAPPLE,PLUS_NETWORK, COMMAND}
+    )
+    public static String GetPlayerModList = "false";
+    @Rule(
+            categories = {OHHAPPLE, FEATURE}
     )
     public static boolean AmethystShardMusicChannel = false;
+
+    public static boolean isAmethystShardMusicChannelEnabled() {
+        Boolean synced = syncedAmethystShardMusicChannel;
+        return synced != null ? synced : AmethystShardMusicChannel;
+    }
+
+    public static void setSyncedAmethystShardMusicChannel(Boolean enabled) {
+        syncedAmethystShardMusicChannel = enabled;
+    }
 
 }

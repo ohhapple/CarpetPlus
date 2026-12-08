@@ -36,6 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class NetworkUtil {
     private static final Set<UUID> SUPPORT_CLIENT = ConcurrentHashMap.newKeySet();
     private static final AtomicBoolean SUPPORT_SERVER = new AtomicBoolean(false);
+    private static final ThreadLocal<ServerPlayer> CURRENT_SERVER_PLAYER =
+            new ThreadLocal<>();
     public static final Set<String> PLUS_NETWORK_RULE_NAMES = new LinkedHashSet<>();
     private static final Map<UUID, Set<String>> CLIENT_SUPPORTED_PACKETS = new ConcurrentHashMap<>();
     private static final Set<String> SERVER_SUPPORTED_PACKETS = ConcurrentHashMap.newKeySet();
@@ -141,6 +143,18 @@ public class NetworkUtil {
 
     public static void executeOnServerThread(Runnable runnable) {
         Optional.of(MinecraftServerUtil.serverIsRunning()).filter(Boolean::booleanValue).ifPresent(_ -> MinecraftServerUtil.getServer().execute(runnable));
+    }
+
+    public static ServerPlayer getCurrentServerPlayer() {
+        return CURRENT_SERVER_PLAYER.get();
+    }
+
+    public static void setCurrentServerPlayer(ServerPlayer player) {
+        if (player == null) {
+            CURRENT_SERVER_PLAYER.remove();
+        } else {
+            CURRENT_SERVER_PLAYER.set(player);
+        }
     }
 
     public static void collectPLUSNetworkRuleNames() {

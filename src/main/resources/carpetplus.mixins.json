@@ -4,6 +4,7 @@
   "package": "com.ohhapple.carpetplus.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "ItemInstanceMixin",
     "ItemMixin",
     "ItemStackMixin",
     "SpongeBlockmixin",
@@ -21,6 +22,7 @@
   "client": [
     "hooks.client.ChatScreenMixin",
     "hooks.client.HudMixin",
+    "hooks.client.OptionsMixin",
     "hooks.client.WorldLyricsMixin",
     "hooks.network.ClientPlayNetworkHandlerMixin",
     "hooks.network.MinecraftClientMixin",

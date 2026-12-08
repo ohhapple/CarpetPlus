@@ -28,11 +28,17 @@
 /carpet ShulkerBoxNested [String default="false"] 潜影盒嵌套(可选被谁操作:仅玩家,仅漏斗发射器,或者全部)
 /carpet CarpetPlusNetwork [boolean default=true] CarpetPlus网络协议处理总开关,开启后可使用相关网络功能(默认开启)
 /carpet GetPlayerFps [String default="false"] 获取服务器玩家FPS
+/carpet GetPlayerModList [String default="false"] 获取在线玩家模组列表
+/getPlayerModList <player> 获取玩家模组列表
 /carpet AmethystShardMusicChannel [boolean default=false] 紫水晶碎片音乐频道
 ~~~
 ## 音乐播放器
 
 音乐功能统一受 `/carpet AmethystShardMusicChannel true` 控制。开启后可在聊天框输入 `++cp music`，或手持紫水晶碎片右键打开播放器。
+
+## CarpetPlus 规则 GUI
+
+游戏内默认按 `V` 打开，可在原版按键设置中修改。修改需开启 `/carpet CarpetPlusNetwork true` 并拥有对应权限。
 
 ## 账号与 Cookie 安全
 

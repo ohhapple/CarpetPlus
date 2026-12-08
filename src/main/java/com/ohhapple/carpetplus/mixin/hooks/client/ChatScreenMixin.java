@@ -40,7 +40,7 @@ public class ChatScreenMixin {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void carpetplus$openMusicFromChat(KeyEvent event,
                                                CallbackInfoReturnable<Boolean> callbackInfo) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()
                 || !event.isConfirmation()
                 || !"++cp music".equals(input.getValue().trim())) {
             return;

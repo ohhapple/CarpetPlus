@@ -99,7 +99,7 @@ public class MusicChannelQueueC2SPayload extends PLUS_CustomPayload {
     @Override
     public void handle() {
         NetworkUtil.executeOnServerThread(() -> {
-            if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+            if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
                 return;
             }
             ServerPlayer player = PlayerUtil.getServerPlayerEntity(playerId);

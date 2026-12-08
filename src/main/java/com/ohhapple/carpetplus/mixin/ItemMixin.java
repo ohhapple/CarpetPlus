@@ -37,7 +37,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class ItemMixin {
     @Inject(method = "use", at = @At("HEAD"))
     private void onUse(Level level, Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        if (CarpetPlusSettings.AmethystShardMusicChannel
+        if (CarpetPlusSettings.isAmethystShardMusicChannelEnabled()
                 && player.isLocalPlayer()
                 && player.getItemInHand(hand).is(Items.AMETHYST_SHARD)) {
             MusicSearchScreen.open();

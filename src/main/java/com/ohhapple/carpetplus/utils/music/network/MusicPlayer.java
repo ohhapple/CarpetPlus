@@ -64,7 +64,7 @@ public final class MusicPlayer {
     }
 
     public static boolean play(song track, Runnable onFinished) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
             lastError = "音乐频道功能未启用";
             return false;
         }

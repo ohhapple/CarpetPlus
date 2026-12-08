@@ -54,7 +54,7 @@ public class sharemusicC2Spayload extends PLUS_CustomPayload {
     @Override
     public void handle() {
         NetworkUtil.executeOnServerThread(() -> {
-            if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+            if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
                 return;
             }
             ServerPlayer sender = PlayerUtil.getServerPlayerEntity(this.name);

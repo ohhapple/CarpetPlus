@@ -67,7 +67,7 @@ public class MusicChannelC2SPayload extends PLUS_CustomPayload {
     @Override
     public void handle() {
         NetworkUtil.executeOnServerThread(() -> {
-            if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+            if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
                 return;
             }
             ServerPlayer player = PlayerUtil.getServerPlayerEntity(this.playerId);
@@ -85,6 +85,7 @@ public class MusicChannelC2SPayload extends PLUS_CustomPayload {
             }
             if (stateChanged) {
                 ServerMusicChannelListS2CPayload.sendToAll();
+                ServerMusicChannelMembersS2CPayload.sendToAll();
                 String channelId = MusicChannelManager.getCurrentChannelId(player.getUUID());
                 if (channelId != null) {
                     ServerMusicChannelQueueS2CPayload.sendTo(player);
@@ -92,6 +93,7 @@ public class MusicChannelC2SPayload extends PLUS_CustomPayload {
                 }
             } else {
                 ServerMusicChannelListS2CPayload.sendTo(player);
+                ServerMusicChannelMembersS2CPayload.sendTo(player);
                 ServerMusicChannelQueueS2CPayload.sendTo(player);
             }
         });

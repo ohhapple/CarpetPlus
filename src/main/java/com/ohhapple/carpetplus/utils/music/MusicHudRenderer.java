@@ -43,7 +43,7 @@ public final class MusicHudRenderer {
     }
 
     public static void extract(GuiGraphicsExtractor graphics) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel || !MusicPlayer.isActive()
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled() || !MusicPlayer.isActive()
                 || (!MusicSettings.isWorldLyricsEnabled() && !MusicSettings.isMiniPlayerHudEnabled())) {
             return;
         }

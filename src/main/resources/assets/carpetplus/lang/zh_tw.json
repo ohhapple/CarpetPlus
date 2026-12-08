@@ -1,5 +1,7 @@
 {
   "carpet.category.ohhapple": "ohhapple",
+  "key.carpetplus.open_rule_menu": "開啟 Carpet 規則選單",
+  "key.category.carpetplus.rules": "CarpetPlus",
 
   "carpet.rule.SuperWindCharge.name": "风弹螺旋丸手里剑",
   "carpet.rule.SuperWindCharge.desc": "风弹螺旋丸手里剑",
@@ -28,6 +30,8 @@
   "carpet.rule.CarpetPlusNetwork.desc": "开启后可使用CarpetPlus相关网络协议处理功能",
   "carpet.rule.GetPlayerFps.name": "获取服务器玩家FPS",
   "carpet.rule.GetPlayerFps.desc": "获取服务器玩家FPS",
+  "carpet.rule.GetPlayerModList.name": "獲取玩家模組列表",
+  "carpet.rule.GetPlayerModList.desc": "允許透過指令取得線上玩家的模組列表",
   "carpet.rule.AmethystShardMusicChannel.name": "紫水晶碎片音乐频道",
   "carpet.rule.AmethystShardMusicChannel.desc": "紫水晶碎片音乐频道"
 }

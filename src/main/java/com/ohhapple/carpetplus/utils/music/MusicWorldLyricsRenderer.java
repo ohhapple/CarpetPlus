@@ -68,7 +68,7 @@ public final class MusicWorldLyricsRenderer {
 
     public static void submit(SubmitNodeCollector collector) {
         long now = System.nanoTime();
-        if (!CarpetPlusSettings.AmethystShardMusicChannel
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()
                 || !MusicSettings.isWorldLyrics3DEnabled()
                 || collector == null) {
             return;

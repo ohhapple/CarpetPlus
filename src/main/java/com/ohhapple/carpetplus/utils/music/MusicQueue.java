@@ -55,7 +55,7 @@ public final class MusicQueue {
     }
 
     public static boolean enqueue(String source, song track) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel || track == null) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled() || track == null) {
             return false;
         }
         synchronized (LOCK) {
@@ -69,7 +69,7 @@ public final class MusicQueue {
     }
 
     public static void playNow(String source, song track) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel || track == null) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled() || track == null) {
             return;
         }
         synchronized (LOCK) {
@@ -80,7 +80,7 @@ public final class MusicQueue {
     }
 
     public static int playPlaylist(String source, List<song> tracks) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel || tracks == null) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled() || tracks == null) {
             return 0;
         }
         CountDownLatch latchToStop;

@@ -291,7 +291,7 @@ public final class MusicSearchScreen extends Screen {
         queueButton = button("队列", 0xFF273747, this::showQueue, false);
         favoritesButton = button("收藏", 0xFF273747, this::showFavorites, false);
         channelsButton = button("频道", 0xFF273747, this::showChannels, false);
-        sourcesButton = button("音源", 0xFF273747, this::showSources, false);
+        sourcesButton = button("设置", 0xFF273747, this::showSources, false);
         nowPlayingButton = button("正在播放", 0xFF273747, this::toggleNowPlaying, false);
         backButton = button("←", 0xFF273747, this::navigateBack, false);
         playlistSaveButton = button("收藏歌单", COLOR_ACCENT,
@@ -478,15 +478,18 @@ public final class MusicSearchScreen extends Screen {
 
         song current = MusicPlayer.getCurrentSong();
         boolean hasTrack = current != null;
-        boolean canControl = !MusicChannelClientState.isInChannel()
-                || MusicChannelClientState.isOwner(playerId());
-        previousButton.active = hasTrack && canControl;
-        playButton.active = hasTrack && canControl;
-        nextButton.active = hasTrack && canControl;
-        progress.active = hasTrack && canControl && MusicPlayer.getDurationMillis() > 0L;
+        UUID currentPlayerId = playerId();
+        boolean inChannel = MusicChannelClientState.isInChannel();
+        boolean owner = !inChannel || MusicChannelClientState.isOwner(currentPlayerId);
+        boolean canControlCurrent = !inChannel
+                || MusicChannelClientState.canControlCurrentPlayback(currentPlayerId);
+        previousButton.active = hasTrack && owner;
+        playButton.active = hasTrack && canControlCurrent;
+        nextButton.active = hasTrack && owner;
+        progress.active = hasTrack && canControlCurrent && MusicPlayer.getDurationMillis() > 0L;
         playButton.playing = MusicPlayer.isPlaying();
         playbackModeControl.mode = currentPlaybackMode();
-        playbackModeControl.active = canControl;
+        playbackModeControl.active = owner;
         playlistPlayButton.active = !currentPlaylistTracks.isEmpty();
         MusicChannelQueueItem channelItem = MusicChannelClientState.currentItem();
         removeCurrentButton.active = MusicChannelClientState.isInChannel()
@@ -1605,7 +1608,8 @@ public final class MusicSearchScreen extends Screen {
         for (MusicChannelQueueItem item : snapshot.items()) {
             boolean current = item.id().equals(currentId);
             List<RowButton> buttons = new ArrayList<>();
-            if (!current && MusicChannelClientState.isOwner(playerId)) {
+            boolean canPlay = MusicChannelClientState.canPlayEntry(item, playerId);
+            if (!current && canPlay) {
                 buttons.add(new RowButton("播放", 0xFF77BFFF,
                         () -> sendQueueAction(MusicChannelQueueC2SPayload.Action.PLAY,
                                 item.id(), 0L)));
@@ -1620,10 +1624,18 @@ public final class MusicSearchScreen extends Screen {
             }
             buttons.add(favoriteButton(item.track()));
             loaded.add(Row.track(item.track(),
-                    MusicChannelClientState.isOwner(playerId) && !current
+                    canPlay && !current
                             ? () -> sendQueueAction(MusicChannelQueueC2SPayload.Action.PLAY,
                             item.id(), 0L)
-                            : () -> feedback(current ? "正在播放" : "仅频道主可切换歌曲"),
+                            : () -> {
+                                if (current) {
+                                    feedback("正在播放");
+                                } else if (MusicChannelClientState.ownsEntry(item, playerId)) {
+                                    feedback("当前服务端版本不支持成员播放控制");
+                                } else {
+                                    feedback("只能播放自己加入队列的歌曲");
+                                }
+                            },
                     List.copyOf(buttons)));
         }
         if (loaded.isEmpty()) {
@@ -1821,13 +1833,30 @@ public final class MusicSearchScreen extends Screen {
         clearNavigation();
         page = Page.CHANNELS;
         contentTitle = "服务器音乐频道";
+        List<MusicChannelMember> members = MusicChannelClientState.isInChannel()
+                ? MusicChannelClientState.getMembers() : List.of();
         contentNotice = MusicChannelClientState.isInChannel()
                 ? "当前：" + MusicChannelClientState.getCurrentChannelName()
+                + " · " + members.size() + " 人"
                 : "未加入频道";
         List<Row> loaded = new ArrayList<>();
         if (MusicChannelClientState.isInChannel()) {
             loaded.add(Row.action("退出当前频道", contentNotice, "退出",
                     () -> sendChannelAction(MusicChannelC2SPayload.Action.LEAVE, null)));
+            loaded.add(Row.info("频道成员 · " + members.size() + " 人"));
+            if (members.isEmpty()) {
+                loaded.add(Row.info(MusicChannelClientState.isMemberListSupportedByServer()
+                        ? "正在同步频道成员..."
+                        : "当前服务器不支持频道成员列表"));
+            } else {
+                UUID currentPlayerId = playerId();
+                for (MusicChannelMember member : members) {
+                    String role = member.owner() ? "频道主" : "成员";
+                    String currentMarker = member.id().equals(currentPlayerId)
+                            ? "（我）" : "";
+                    loaded.add(Row.info(role + " · " + member.name() + currentMarker));
+                }
+            }
         } else {
             loaded.add(Row.action("创建我的频道", "创建后可邀请其他玩家加入", "创建",
                     () -> sendChannelAction(MusicChannelC2SPayload.Action.CREATE, null)));
@@ -1859,7 +1888,7 @@ public final class MusicSearchScreen extends Screen {
         leaveNowPlaying();
         clearNavigation();
         page = Page.SOURCES;
-        contentTitle = "音源与显示";
+        contentTitle = "设置";
         contentNotice = MusicProviders.getCurrent().displayName();
         List<Row> loaded = new ArrayList<>();
         for (MusicProvider provider : MusicProviders.all()) {
@@ -2283,8 +2312,11 @@ public final class MusicSearchScreen extends Screen {
             return;
         }
         if (MusicChannelClientState.isInChannel()) {
-            if (!MusicChannelClientState.isOwner(playerId())) {
-                feedback("仅频道主可以控制播放");
+            if (!MusicChannelClientState.canControlCurrentPlayback(playerId())) {
+                feedback(!MusicChannelClientState.isOwner(playerId())
+                        && !MusicChannelClientState.supportsExtendedChannelFeatures()
+                        ? "当前服务端版本不支持成员播放控制"
+                        : "只能暂停或继续自己点播的歌曲");
                 return;
             }
             sendQueueAction(MusicChannelQueueC2SPayload.Action.TOGGLE_PLAYBACK,
@@ -2361,10 +2393,13 @@ public final class MusicSearchScreen extends Screen {
                 ? Math.max(0L, Math.min(duration, targetMillis))
                 : Math.max(0L, targetMillis);
         if (MusicChannelClientState.isInChannel()) {
-            if (MusicChannelClientState.isOwner(playerId())) {
+            if (MusicChannelClientState.canControlCurrentPlayback(playerId())) {
                 sendQueueAction(MusicChannelQueueC2SPayload.Action.SEEK, null, target);
             } else {
-                feedback("仅频道主可以调整进度");
+                feedback(!MusicChannelClientState.isOwner(playerId())
+                        && !MusicChannelClientState.supportsExtendedChannelFeatures()
+                        ? "当前服务端版本不支持成员播放控制"
+                        : "只能调整自己点播歌曲的进度");
                 return false;
             }
             holdPendingSeek(target);
@@ -2619,13 +2654,20 @@ public final class MusicSearchScreen extends Screen {
     }
 
     public static void open() {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
             message.sendClientMessage("音乐频道功能未启用");
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.level != null) {
             minecraft.setScreenAndShow(new MusicSearchScreen());
+        }
+    }
+
+    public static void closeOpenScreen() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() instanceof MusicSearchScreen screen) {
+            screen.onClose();
         }
     }
 

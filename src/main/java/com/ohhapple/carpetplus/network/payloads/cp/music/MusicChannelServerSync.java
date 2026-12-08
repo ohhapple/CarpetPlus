@@ -28,7 +28,7 @@ public final class MusicChannelServerSync {
     }
 
     public static void tick() {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled()) {
             MusicChannelManager.clear();
             return;
         }

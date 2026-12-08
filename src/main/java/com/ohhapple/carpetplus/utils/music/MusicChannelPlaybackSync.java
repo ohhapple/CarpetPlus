@@ -37,7 +37,7 @@ public final class MusicChannelPlaybackSync {
 
     public static synchronized void apply(MusicChannelQueueSnapshot queue,
                                           MusicChannelPlaybackSnapshot playback) {
-        if (!CarpetPlusSettings.AmethystShardMusicChannel || queue == null || playback == null) {
+        if (!CarpetPlusSettings.isAmethystShardMusicChannelEnabled() || queue == null || playback == null) {
             return;
         }
         MusicChannelQueueItem current = queue.items().stream()

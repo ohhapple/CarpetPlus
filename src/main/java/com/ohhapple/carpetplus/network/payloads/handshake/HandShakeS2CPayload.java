@@ -76,6 +76,7 @@ public class HandShakeS2CPayload extends PLUS_CustomPayload {
 
             NetworkUtil.setServerSupport(this.isSupportServer);
             NetworkUtil.setServerSupportedPackets(this.supportedPackets);
+            CarpetPLUSClient.getInstance().sendModInventory();
         });
     }
 

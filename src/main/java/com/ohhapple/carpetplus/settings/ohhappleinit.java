@@ -28,11 +28,15 @@ import com.ohhapple.carpetplus.CustomRecipes.PlusRecipeBuilder;
 import com.ohhapple.carpetplus.CustomRecipes.PlusRecipeManager;
 import com.ohhapple.carpetplus.helper.rule.recipeRule.RecipeRuleHelper;
 import com.ohhapple.carpetplus.mycommand.rule.commandGetClientPlayerFps.GetClientPlayerFpsRegistry;
+import com.ohhapple.carpetplus.mycommand.rule.commandGetPlayerModList.GetPlayerModListRegistry;
 import com.ohhapple.carpetplus.network.payloads.handshake.HandShakeS2CPayload;
 import com.ohhapple.carpetplus.network.payloads.cp.music.ServerMusicChannelListS2CPayload;
+import com.ohhapple.carpetplus.network.payloads.cp.music.ServerMusicChannelMembersS2CPayload;
+import com.ohhapple.carpetplus.network.payloads.cp.music.ServerMusicChannelStateS2CPayload;
 import com.ohhapple.carpetplus.utils.CarpetPlusTranslations;
 import com.ohhapple.carpetplus.utils.MinecraftServerUtil;
 import com.ohhapple.carpetplus.utils.NetworkUtil;
+import com.ohhapple.carpetplus.utils.PlayerModListRegistry;
 import com.ohhapple.carpetplus.utils.music.MusicChannelManager;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.core.HolderLookup;
@@ -68,6 +72,12 @@ public class ohhappleinit implements CarpetExtension {
         LOGGER.info("Open Source: https://github.com/ohhapple/CarpetPlus");
         LOGGER.info("Issues: https://github.com/ohhapple/CarpetPlus/issues");
         CarpetServer.settingsManager.parseSettingsClass(CarpetPlusSettings.class);
+        CarpetServer.settingsManager.registerRuleObserver(
+                (source, rule, newValue) -> {
+                    if (rule.name().equals("AmethystShardMusicChannel")) {
+                        ServerMusicChannelStateS2CPayload.sendToAll();
+                    }
+                });
     }
 
     @Override
@@ -84,6 +94,7 @@ public class ohhappleinit implements CarpetExtension {
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandRegistryAccess)
     {
         GetClientPlayerFpsRegistry.register(dispatcher);
+        GetPlayerModListRegistry.register(dispatcher);
     }
     public void sendS2CPacketOnHandShake(ServerPlayer player) {
         NetworkUtil.sendS2CPacket(player, HandShakeS2CPayload.create(CarpetPlus.getVersion(), NetworkUtil.getServerSupportState()), NetworkUtil.SendMode.NEED_SUPPORT);
@@ -95,8 +106,10 @@ public class ohhappleinit implements CarpetExtension {
     @Override
     public void onPlayerLoggedOut(ServerPlayer player) {
         MusicChannelManager.removePlayer(player.getUUID());
+        PlayerModListRegistry.remove(player.getUUID());
         NetworkUtil.removeSupportClient(player.getUUID());
         ServerMusicChannelListS2CPayload.sendToAll();
+        ServerMusicChannelMembersS2CPayload.sendToAll();
     }
     @Override
     public void onServerLoaded(MinecraftServer server) {
@@ -105,6 +118,7 @@ public class ohhappleinit implements CarpetExtension {
     @Override
     public void onServerClosed(MinecraftServer server) {
         MusicChannelManager.clear();
+        PlayerModListRegistry.clear();
         NetworkUtil.clearClientSupport();
     }
     @Override

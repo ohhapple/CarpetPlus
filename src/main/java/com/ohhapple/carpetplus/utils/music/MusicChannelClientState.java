@@ -20,12 +20,16 @@
 
 package com.ohhapple.carpetplus.utils.music;
 
+import com.ohhapple.carpetplus.network.PLUS_PayloadManager;
+import com.ohhapple.carpetplus.utils.NetworkUtil;
+
 import java.util.List;
 import java.util.UUID;
 
 public final class MusicChannelClientState {
     private static volatile String currentChannelId;
     private static volatile List<MusicChannelInfo> channels = List.of();
+    private static volatile List<MusicChannelMember> members = List.of();
     private static volatile MusicChannelQueueSnapshot queueSnapshot;
     private static volatile MusicChannelPlaybackSnapshot playbackSnapshot;
 
@@ -37,14 +41,25 @@ public final class MusicChannelClientState {
         currentChannelId = newCurrentChannelId;
         channels = List.copyOf(newChannels);
         if (newCurrentChannelId == null) {
+            members = List.of();
             queueSnapshot = null;
             playbackSnapshot = null;
             MusicChannelPlaybackSync.reset(true);
         } else if (previous != null && !previous.equals(newCurrentChannelId)) {
+            members = List.of();
             queueSnapshot = null;
             playbackSnapshot = null;
             MusicChannelPlaybackSync.reset(true);
         }
+    }
+
+    public static void updateMembers(String channelId, List<MusicChannelMember> newMembers) {
+        String current = currentChannelId;
+        if (current == null || channelId == null || !current.equals(channelId)) {
+            return;
+        }
+        members = List.copyOf(newMembers);
+        MusicSearchScreen.refreshChannelView();
     }
 
     public static void updateQueue(MusicChannelQueueSnapshot snapshot) {
@@ -96,6 +111,7 @@ public final class MusicChannelClientState {
     public static void clear() {
         currentChannelId = null;
         channels = List.of();
+        members = List.of();
         queueSnapshot = null;
         playbackSnapshot = null;
         MusicChannelPlaybackSync.reset(true);
@@ -123,6 +139,19 @@ public final class MusicChannelClientState {
 
     public static List<MusicChannelInfo> getChannels() {
         return channels;
+    }
+
+    public static List<MusicChannelMember> getMembers() {
+        return members;
+    }
+
+    public static boolean isMemberListSupportedByServer() {
+        return supportsExtendedChannelFeatures();
+    }
+
+    public static boolean supportsExtendedChannelFeatures() {
+        return NetworkUtil.isServerPacketSupported(
+                PLUS_PayloadManager.PacketId.MUSIC_CHANNEL_MEMBERS_S2C.getId());
     }
 
     public static MusicChannelQueueSnapshot queueSnapshot() {
@@ -164,5 +193,20 @@ public final class MusicChannelClientState {
         MusicChannelPlaybackSnapshot playback = playbackSnapshot;
         return item != null && playerId != null && playback != null
                 && (playerId.equals(playback.ownerId()) || playerId.equals(item.addedBy()));
+    }
+
+    public static boolean ownsEntry(MusicChannelQueueItem item, UUID playerId) {
+        return item != null && playerId != null && playerId.equals(item.addedBy());
+    }
+
+    public static boolean canPlayEntry(MusicChannelQueueItem item, UUID playerId) {
+        MusicChannelPlaybackSnapshot playback = playbackSnapshot;
+        return item != null && playerId != null && playback != null
+                && (playerId.equals(playback.ownerId())
+                || supportsExtendedChannelFeatures() && playerId.equals(item.addedBy()));
+    }
+
+    public static boolean canControlCurrentPlayback(UUID playerId) {
+        return canPlayEntry(currentItem(), playerId);
     }
 }

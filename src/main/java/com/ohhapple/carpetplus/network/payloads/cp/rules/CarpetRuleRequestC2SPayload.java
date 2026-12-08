@@ -18,45 +18,48 @@
  * along with CarpetPlus. If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.ohhapple.carpetplus.network.payloads.cp.modlist;
+package com.ohhapple.carpetplus.network.payloads.cp.rules;
 
 import com.ohhapple.carpetplus.network.PLUS_CustomPayload;
 import com.ohhapple.carpetplus.network.PLUS_PayloadManager;
-import com.ohhapple.carpetplus.settings.ohhappleinit;
+import com.ohhapple.carpetplus.settings.CarpetPlusSettings;
 import com.ohhapple.carpetplus.utils.NetworkUtil;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 
+import java.util.UUID;
 
+public class CarpetRuleRequestC2SPayload extends PLUS_CustomPayload {
+    private static final String ID =
+            PLUS_PayloadManager.PacketId.CARPET_RULE_REQUEST_C2S.getId();
+    private final UUID playerId;
 
-public class sendmodlistC2S extends PLUS_CustomPayload {
-    private static final String ID = PLUS_PayloadManager.PacketId.CP_MODLIST_C2S.getId();
-    private  final String name;
-    private  final String modlist;
-    public sendmodlistC2S(String name,String modlist) {
+    public CarpetRuleRequestC2SPayload(UUID playerId) {
         super(ID);
-        this.name = name;
-        this.modlist = modlist;
+        this.playerId = playerId;
     }
 
-    public sendmodlistC2S(FriendlyByteBuf buf) {
+    public CarpetRuleRequestC2SPayload(FriendlyByteBuf buffer) {
         super(ID);
-        this.name = buf.readUtf();
-        this.modlist = buf.readUtf();
+        this.playerId = buffer.readUUID();
     }
+
     @Override
-    protected void writeData(FriendlyByteBuf buf) {
-        buf.writeUtf(name);
-        buf.writeUtf(modlist);
+    protected void writeData(FriendlyByteBuf buffer) {
+        buffer.writeUUID(this.playerId);
     }
 
     @Override
     public void handle() {
-        NetworkUtil.executeOnServerThread(() ->{
-            ohhappleinit.LOGGER.info("{} send modlist: {}", name, modlist);
+        ServerPlayer sender = NetworkUtil.getCurrentServerPlayer();
+        if (sender == null) {
+            return;
+        }
+        NetworkUtil.executeOnServerThread(() -> {
+            if (!CarpetPlusSettings.CarpetPlusNetwork) {
+                return;
+            }
+            ServerCarpetRuleValuesS2CPayload.sendTo(sender, true, "");
         });
-    }
-
-    public static sendmodlistC2S create(String name,String modlist) {
-        return new sendmodlistC2S(name,modlist);
     }
 }
