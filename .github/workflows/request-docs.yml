@@ -1,0 +1,25 @@
+name: Request website build
+
+on:
+  push:
+    paths:
+      - "website/**"
+      - ".github/workflows/request-docs.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  request:
+    if: github.ref_name != 'website'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger website branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh workflow run website.yml
+          --repo "${GITHUB_REPOSITORY}"
+          --ref website
+          -f source_branch="${GITHUB_REF_NAME}"

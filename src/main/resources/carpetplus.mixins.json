@@ -23,6 +23,7 @@
     "hooks.client.ChatScreenMixin",
     "hooks.client.HudMixin",
     "hooks.client.OptionsMixin",
+    "hooks.client.PackRepositoryMixin",
     "hooks.client.WorldLyricsMixin",
     "hooks.network.ClientPlayNetworkHandlerMixin",
     "hooks.network.MinecraftClientMixin",

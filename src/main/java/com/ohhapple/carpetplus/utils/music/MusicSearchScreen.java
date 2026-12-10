@@ -45,7 +45,8 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -180,6 +181,7 @@ public final class MusicSearchScreen extends Screen {
     private boolean favoritesDirty;
     private boolean localFavoritesView;
     private Identifier qrTexture;
+    private TextureResources qrTextureResources;
     private String qrStatus = "";
     private String qrNickname = "";
     private boolean qrLoading;
@@ -194,8 +196,7 @@ public final class MusicSearchScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                  float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xC804080D);
         graphics.fillGradient(0, 0, width, height, 0x3016212C, 0xD0020508);
     }
@@ -385,40 +386,40 @@ public final class MusicSearchScreen extends Screen {
 
     private void updateVisibility() {
         boolean accountPage = page == Page.ACCOUNT && !nowPlayingView;
-        sourceButton.visible = !compact && !nowPlayingView;
-        accountButton.visible = !compact && !nowPlayingView;
-        hudButton.visible = !compact && !nowPlayingView;
-        searchBox.visible = true;
-        searchButton.visible = true;
+        sourceButton.setVisible(!compact && !nowPlayingView);
+        accountButton.setVisible(!compact && !nowPlayingView);
+        hudButton.setVisible(!compact && !nowPlayingView);
+        searchBox.setVisible(true);
+        searchButton.setVisible(true);
         boolean searchTabs = searchTabsVisible();
-        searchSongsTab.visible = searchTabs;
-        searchPlaylistsTab.visible = searchTabs;
-        searchArtistsTab.visible = searchTabs;
-        searchAlbumsTab.visible = searchTabs;
-        refreshDiscoverButton.visible = !nowPlayingView && page == Page.DISCOVER
-                && "发现音乐".equals(contentTitle);
-        trackList.visible = !accountPage && !nowPlayingView;
-        cookieBox.visible = accountPage;
-        saveAccountButton.visible = accountPage;
-        clearAccountButton.visible = accountPage;
-        refreshQrButton.visible = accountPage;
-        progress.visible = true;
-        volume.visible = true;
-        previousButton.visible = true;
-        playButton.visible = true;
-        nextButton.visible = true;
-        removeCurrentButton.visible = true;
-        favoriteCurrentButton.visible = true;
-        playbackModeControl.visible = true;
-        backButton.visible = !navigationHistory.isEmpty() && !nowPlayingView;
-        playlistSaveButton.visible = currentPlaylist != null && !nowPlayingView;
-        playlistPlayButton.visible = currentPlaylist != null && !nowPlayingView;
-        shareCurrentButton.visible = nowPlayingView && !lyricsView
-                && MusicPlayer.getCurrentSong() != null;
-        chorusButton.visible = nowPlayingView && lyricsView
+        searchSongsTab.setVisible(searchTabs);
+        searchPlaylistsTab.setVisible(searchTabs);
+        searchArtistsTab.setVisible(searchTabs);
+        searchAlbumsTab.setVisible(searchTabs);
+        refreshDiscoverButton.setVisible(!nowPlayingView && page == Page.DISCOVER
+                && "发现音乐".equals(contentTitle));
+        trackList.setVisible(!accountPage && !nowPlayingView);
+        cookieBox.setVisible(accountPage);
+        saveAccountButton.setVisible(accountPage);
+        clearAccountButton.setVisible(accountPage);
+        refreshQrButton.setVisible(accountPage);
+        progress.setVisible(true);
+        volume.setVisible(true);
+        previousButton.setVisible(true);
+        playButton.setVisible(true);
+        nextButton.setVisible(true);
+        removeCurrentButton.setVisible(true);
+        favoriteCurrentButton.setVisible(true);
+        playbackModeControl.setVisible(true);
+        backButton.setVisible(!navigationHistory.isEmpty() && !nowPlayingView);
+        playlistSaveButton.setVisible(currentPlaylist != null && !nowPlayingView);
+        playlistPlayButton.setVisible(currentPlaylist != null && !nowPlayingView);
+        shareCurrentButton.setVisible(nowPlayingView && !lyricsView
+                && MusicPlayer.getCurrentSong() != null);
+        chorusButton.setVisible(nowPlayingView && lyricsView
                 && MusicPlayer.getCurrentSong() != null
                 && MusicLyricsService.current().nextChorusStart(
-                MusicPlayer.getPositionMillis()) >= 0L;
+                MusicPlayer.getPositionMillis()) >= 0L);
         positionSearchContent();
     }
 
@@ -443,7 +444,7 @@ public final class MusicSearchScreen extends Screen {
                     tabY, tabWidth, 16);
         }
         boolean tabsVisible = searchTabsVisible();
-        boolean refreshVisible = refreshDiscoverButton.visible;
+        boolean refreshVisible = refreshDiscoverButton.isVisible();
         if (refreshVisible) {
             place(refreshDiscoverButton, contentX + contentWidth - 64,
                     bodyY + 4, 56, 16);
@@ -463,7 +464,7 @@ public final class MusicSearchScreen extends Screen {
         searchPlaylistsTab.selected = searchKind == SearchKind.PLAYLISTS;
         searchArtistsTab.selected = searchKind == SearchKind.ARTISTS;
         searchAlbumsTab.selected = searchKind == SearchKind.ALBUMS;
-        refreshDiscoverButton.selected = refreshDiscoverButton.visible;
+        refreshDiscoverButton.selected = refreshDiscoverButton.isVisible();
         refreshDiscoverButton.outlined = true;
         discoverButton.selected = !nowPlayingView && page == Page.DISCOVER;
         queueButton.selected = !nowPlayingView && page == Page.QUEUE;
@@ -508,8 +509,10 @@ public final class MusicSearchScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         if ((page != Page.ACCOUNT || nowPlayingView) && (qrLoginActive || qrLoading)) {
             cancelQrLogin();
         }
@@ -531,7 +534,7 @@ public final class MusicSearchScreen extends Screen {
                         bodyY + 72, COLOR_DIM);
             }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
         drawToast(graphics);
     }
 
@@ -570,14 +573,14 @@ public final class MusicSearchScreen extends Screen {
     private void drawContentHeader(GuiGraphicsExtractor graphics) {
         graphics.fill(contentX + 1, bodyY, contentX + contentWidth, bottomY,
                 COLOR_CONTENT);
-        int titleX = contentX + (backButton.visible ? 38 : 14);
-        int rightLimit = refreshDiscoverButton.visible
+        int titleX = contentX + (backButton.isVisible() ? 38 : 14);
+        int rightLimit = refreshDiscoverButton.isVisible()
                 ? refreshDiscoverButton.getX() - 8
-                : playlistPlayButton.visible
+                : playlistPlayButton.isVisible()
                 ? playlistPlayButton.getX() - 8
                 : contentX + contentWidth - 12;
-        int metaWidth = playlistPlayButton.visible ? 0
-                : refreshDiscoverButton.visible ? 112 : 150;
+        int metaWidth = playlistPlayButton.isVisible() ? 0
+                : refreshDiscoverButton.isVisible() ? 112 : 150;
         graphics.text(font, fit(contentTitle, rightLimit - titleX - metaWidth - 6),
                 titleX, bodyY + 6, COLOR_TEXT, false);
         String meta = contentNotice.isBlank() ? rows.size() + " 项" : contentNotice;
@@ -641,7 +644,7 @@ public final class MusicSearchScreen extends Screen {
             lyricHits = List.of();
         }
         String hint = lyricsView ? "点击空白处返回封面" : "点击页面任意位置显示实时歌词";
-        int hintRight = chorusButton.visible
+        int hintRight = chorusButton.isVisible()
                 ? chorusButton.getX() - 8 : contentX + contentWidth - 14;
         graphics.text(font, hint, hintRight - font.width(hint),
                 bodyY + 7, COLOR_DIM, false);
@@ -2121,13 +2124,12 @@ public final class MusicSearchScreen extends Screen {
         }
         Identifier identifier = Identifier.fromNamespaceAndPath(
                 "carpetplus", "music/login_qr_" + generation);
-        DynamicTexture texture = new DynamicTexture(identifier::toString, image);
-        Minecraft.getInstance().getTextureManager().register(identifier, texture);
-        Identifier previous = qrTexture;
+        TextureResources resources = TextureResources.from2dImage(identifier::toString, image);
+        Minecraft.getInstance().getTextureManager().registerProvider(
+                identifier, new ExternalTextureProvider(resources));
+        releaseQrTexture();
         qrTexture = identifier;
-        if (previous != null && !previous.equals(identifier)) {
-            Minecraft.getInstance().getTextureManager().release(previous);
-        }
+        qrTextureResources = resources;
     }
 
     private void cancelQrLogin() {
@@ -2140,10 +2142,19 @@ public final class MusicSearchScreen extends Screen {
     }
 
     private void clearQrTexture() {
+        releaseQrTexture();
+    }
+
+    private void releaseQrTexture() {
         Identifier previous = qrTexture;
+        TextureResources resources = qrTextureResources;
         qrTexture = null;
+        qrTextureResources = null;
         if (previous != null) {
             Minecraft.getInstance().getTextureManager().release(previous);
+        }
+        if (resources != null) {
+            resources.close();
         }
     }
 
@@ -2565,11 +2576,11 @@ public final class MusicSearchScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (playbackModeControl.visible
+        if (playbackModeControl.isVisible()
                 && playbackModeControl.handleScreenClick(event)) {
             return true;
         }
-        if (volume.visible && volume.handleScreenClick(event)) {
+        if (volume.isVisible() && volume.handleScreenClick(event)) {
             return true;
         }
         if (super.mouseClicked(event, doubleClick)) {
@@ -2617,7 +2628,7 @@ public final class MusicSearchScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (volume.visible && volume.handleScreenDrag(event)) {
+        if (volume.isVisible() && volume.handleScreenDrag(event)) {
             return true;
         }
         if (super.mouseDragged(event, dragX, dragY)) {
@@ -2633,7 +2644,7 @@ public final class MusicSearchScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (volume.visible && volume.handleScreenRelease(event)) {
+        if (volume.isVisible() && volume.handleScreenRelease(event)) {
             return true;
         }
         boolean handled = super.mouseReleased(event);
@@ -2919,8 +2930,10 @@ public final class MusicSearchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             if (entries.isEmpty()) {
                 return;
             }
@@ -3387,8 +3400,10 @@ public final class MusicSearchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             double value = dragging ? dragValue : progressFraction();
             value = Math.max(0.0, Math.min(1.0, value));
             int y = getY() + getHeight() / 2 - 1;
@@ -3447,8 +3462,10 @@ public final class MusicSearchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             boolean iconHover = isHovered();
             hoverShown = pinned || iconHover
                     || hoverShown && insideHoverUnion(mouseX, mouseY);
@@ -3578,8 +3595,10 @@ public final class MusicSearchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             boolean iconHover = isHovered();
             hoverShown = pinned || dragging || iconHover
                     || hoverShown && insideHoverUnion(mouseX, mouseY);
@@ -3667,8 +3686,10 @@ public final class MusicSearchScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             boolean pressed = System.currentTimeMillis() < pressedUntil;
             if (mediaIcon != MediaIcon.NONE) {
                 int square = Math.min(width, height);

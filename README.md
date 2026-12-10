@@ -4,6 +4,10 @@
 [![CurseForge](https://img.shields.io/curseforge/dt/1798568?label=CurseForge%20Downloads&color=orange)](https://www.curseforge.com/minecraft/mc-mods/carpetplus)
 [![Modrinth](https://img.shields.io/modrinth/dt/ef6KK3nr?label=Modrinth%20Downloads)](https://modrinth.com/mod/carpetplus-ohhapple)
 
+## 文档
+
+https://ohhapple.github.io/CarpetPlus/docs/26.4/
+
 ## 构建
 
 需要 Java 25：
@@ -12,7 +16,6 @@
 .\gradlew.bat build
 ~~~
 
-# 文档主页：https://ohhapple.github.io
 # 相关规则指令
 ~~~
 /carpet SuperWindCharge [boolean default=false] 风弹螺旋丸手里剑

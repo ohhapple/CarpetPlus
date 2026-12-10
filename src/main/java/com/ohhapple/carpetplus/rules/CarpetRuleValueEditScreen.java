@@ -74,8 +74,10 @@ public final class CarpetRuleValueEditScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         int panelWidth = Math.min(420, width - 30);
         int panelX = (width - panelWidth) / 2;
         int panelY = Math.max(30, height / 2 - 70);
@@ -85,7 +87,7 @@ public final class CarpetRuleValueEditScreen extends Screen {
                 panelX + 20, panelY + 14, COLOR_TEXT, false);
         graphics.text(this.font, this.fit(this.rule.translatedDescription(), panelWidth - 40),
                 panelX + 20, panelY + 29, COLOR_MUTED, false);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
     }
 
     @Override

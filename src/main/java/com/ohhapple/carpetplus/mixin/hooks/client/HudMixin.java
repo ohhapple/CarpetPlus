@@ -23,7 +23,6 @@ package com.ohhapple.carpetplus.mixin.hooks.client;
 import com.ohhapple.carpetplus.utils.music.MusicHudRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,7 +35,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HudMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void carpetplus$extractMusicLyrics(GuiGraphicsExtractor graphics,
-                                                DeltaTracker deltaTracker,
                                                 CallbackInfo callbackInfo) {
         MusicHudRenderer.extract(graphics);
     }

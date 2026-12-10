@@ -46,7 +46,8 @@ public class GetClientPlayerFpsRegistry {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("getPlayerFps")
-                        .requires(source -> CommandHelper.canUseCommand(source, CarpetPlusSettings.GetPlayerFps))
+                        .requires(CommandHelper.commandPermission(
+                                () -> CarpetPlusSettings.GetPlayerFps))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> requestFps(EntityArgument.getPlayer(ctx, "player"), ctx.getSource())))
                         .then(Commands.literal("help")

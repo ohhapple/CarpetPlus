@@ -39,9 +39,11 @@ public final class GetPlayerModListRegistry {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal("getPlayerModList")
-                        .requires(source -> CarpetPlusSettings.CarpetPlusNetwork
-                                && CommandHelper.canUseCommand(
-                                source, CarpetPlusSettings.GetPlayerModList))
+                        .requires(CommandHelper.andRequirements(
+                                CommandHelper.requireCondition(
+                                        () -> CarpetPlusSettings.CarpetPlusNetwork),
+                                CommandHelper.commandPermission(
+                                        () -> CarpetPlusSettings.GetPlayerModList)))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> showModList(
                                         EntityArgument.getPlayer(ctx, "player"),

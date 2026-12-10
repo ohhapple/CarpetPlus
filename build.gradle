@@ -12,12 +12,8 @@ repositories {
     maven {
         name = "Carpet"
         url = "https://masa.dy.fi/maven"
-    }
-    maven {
-        name = "JitPack"
-        url = "https://jitpack.io"
         content {
-            includeGroup("com.github.gnembon")
+            includeGroup("carpet")
         }
     }
     mavenCentral()
@@ -27,7 +23,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    implementation("com.github.gnembon:fabric-carpet:${project.carpet_core_version}") {
+    implementation("carpet:fabric-carpet:${project.carpet_core_version}") {
         exclude group: "net.fabricmc", module: "fabric-loader"
     }
 

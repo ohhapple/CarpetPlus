@@ -26,7 +26,8 @@ import com.ohhapple.carpetplus.utils.music.MusicProvider;
 import com.ohhapple.carpetplus.utils.music.MusicProviders;
 import com.ohhapple.carpetplus.utils.music.song;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import java.io.BufferedInputStream;
@@ -110,9 +111,12 @@ public final class MusicCoverCache {
                         "carpetplus",
                         "music_covers/" + key.toLowerCase(java.util.Locale.ROOT)
                 );
-                DynamicTexture dynamicTexture = new DynamicTexture(identifier::toString, decoded);
-                Minecraft.getInstance().getTextureManager().register(identifier, dynamicTexture);
+                TextureResources resources = TextureResources.from2dImage(
+                        identifier::toString, decoded);
+                Minecraft.getInstance().getTextureManager().registerProvider(
+                        identifier, new ExternalTextureProvider(resources));
                 texture.identifier = identifier;
+                texture.resources = resources;
                 texture.ready = true;
             } catch (RuntimeException exception) {
                 decoded.close();
@@ -205,5 +209,6 @@ public final class MusicCoverCache {
         private volatile boolean failed;
         private volatile long retryAt;
         private volatile Identifier identifier;
+        private volatile TextureResources resources;
     }
 }

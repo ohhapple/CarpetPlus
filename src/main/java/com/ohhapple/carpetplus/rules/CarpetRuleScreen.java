@@ -172,17 +172,18 @@ public final class CarpetRuleScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                  float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, this.width, this.height, 0xE004080D);
         graphics.fillGradient(0, 0, this.width, this.height, 0x3015222D, 0xE0020508);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         this.drawPanels(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
         this.drawRuleDropdown(graphics, mouseX, mouseY);
     }
 
@@ -959,8 +960,10 @@ public final class CarpetRuleScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics,
-                                                int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             int border = this.open || isHovered() ? 0x88FFFFFF : 0x44FFFFFF;
             graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(),
                     this.open ? 0xD0182B3A : 0xB0121C25);
@@ -1089,8 +1092,10 @@ public final class CarpetRuleScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   boolean hovered, float delta) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float delta = graphics.partialTicks();
             int left = this.getContentX();
             int right = this.getContentRight();
             int top = this.getContentY();
