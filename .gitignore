@@ -49,6 +49,7 @@ hs_err_pid*
 .nfs*
 
 # General
+AGENTS.md
 .DS_Store
 .AppleDouble
 .LSOverride
