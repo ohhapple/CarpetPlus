@@ -1,0 +1,10 @@
+node_modules/
+build/
+dist/
+docs-branches/
+versions.generated.json
+npm-debug.log*
+.gradle/
+.idea/
+run/
+AGENTS.md
