@@ -1,17 +1,9 @@
 ---
 title: 更新日志
-sidebar_position: 9
+sidebar_position: 7
 ---
 
 # 更新日志
-
-## 未发布
-
-- 适配 Minecraft 26.4。
-- 切换至 Carpet `26.4+v261209` 官方 Maven 坐标。
-- 适配 26.4 的 GUI、纹理和命令权限 API。
-- 修复删除最后一个单人世界后重建命令树时崩溃。
-- 修复未安装额外资源加载模块时翻译键不生效。
 
 ## CarpetPlus 26.4.0
 

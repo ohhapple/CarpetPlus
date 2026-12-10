@@ -1,6 +1,6 @@
 ---
 title: 开发与构建
-sidebar_position: 8
+sidebar_position: 6
 ---
 
 # 开发与构建

@@ -31,7 +31,7 @@ sidebar_position: 2
 The log should contain a line similar to:
 
 ```text
-CarpetPlus v26.4.0-dev loaded!
+CarpetPlus v26.4.x-dev loaded!
 ```
 
 Press `V` to open the rule GUI. The key can be changed in vanilla controls.

@@ -31,7 +31,7 @@ sidebar_position: 2
 启动后，日志中应出现类似内容：
 
 ```text
-CarpetPlus v26.4.0-dev loaded!
+CarpetPlus v26.4.x-dev loaded!
 ```
 
 进入游戏后默认按 `V` 打开 Carpet 规则 GUI。按键可在原版按键设置中修改。
