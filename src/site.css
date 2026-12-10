@@ -397,6 +397,11 @@ svg {
   margin: 0.8rem 0 0;
 }
 
+.home-actions {
+  display: grid;
+  gap: 0.65rem;
+}
+
 .home-version-button {
   align-items: center;
   background: var(--color-primary);
@@ -422,39 +427,6 @@ svg {
   color: rgba(255, 255, 255, 0.78);
   font-size: 0.72rem;
   font-weight: 500;
-}
-
-.home-download-section {
-  border-top: 1px solid var(--border);
-  margin-top: 2.2rem;
-  padding-top: 1.4rem;
-}
-
-.home-download-section h2 {
-  font-size: 0.9rem;
-  margin: 0 0 0.75rem;
-}
-
-.home-downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.home-downloads a {
-  align-items: center;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text);
-  display: inline-flex;
-  font-size: 0.9rem;
-  padding: 0.55rem 0.75rem;
-}
-
-.home-downloads a:hover {
-  border-color: var(--color-primary);
-  text-decoration: none;
 }
 
 .versions-page {
@@ -894,6 +866,7 @@ svg {
 
 .site-footer__links a:hover {
   color: var(--text);
+  text-decoration: none;
 }
 
 @media (max-width: 1000px) {

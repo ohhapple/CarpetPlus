@@ -107,6 +107,10 @@ function versionsUrl(language = 'zh') {
   return `${baseUrl}${languagePrefix(language)}versions/`;
 }
 
+function downloadsUrl(language = 'zh') {
+  return `${baseUrl}${languagePrefix(language)}downloads/`;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll('&', '&amp;')
@@ -370,6 +374,7 @@ function renderShell({
         <span>CarpetPlus</span>
       </a>
       <a class="nav-version-link" href="${versionsUrl(language)}">${escapeHtml(labels.versions)}</a>
+      <a class="nav-version-link" href="${downloadsUrl(language)}">${escapeHtml(labels.downloads)}</a>
       <div class="global-search"
            data-global-search
            data-searching="${escapeHtml(labels.searching)}"
@@ -410,6 +415,7 @@ function renderShell({
     <div class="site-footer__inner">
       <span>Copyright © ${currentYear} ohhapple</span>
       <nav class="site-footer__links" aria-label="Footer">
+        <a href="${downloadsUrl(language)}">${escapeHtml(labels.downloads)}</a>
         <a href="https://github.com/ohhapple" target="_blank" rel="noreferrer">${escapeHtml(labels.author)}</a>
         <a href="${githubUrl}/issues" target="_blank" rel="noreferrer">${escapeHtml(labels.issues)}</a>
         <a href="${githubUrl}" target="_blank" rel="noreferrer">GitHub</a>
@@ -627,9 +633,13 @@ function languageUrlsFor(versions, language, page = 'home', currentDoc = null) {
       continue;
     }
 
-    urls[definition.id] = page === 'versions'
-      ? versionsUrl(definition.id)
-      : homeUrl(definition.id);
+    if (page === 'versions') {
+      urls[definition.id] = versionsUrl(definition.id);
+    } else if (page === 'downloads') {
+      urls[definition.id] = downloadsUrl(definition.id);
+    } else {
+      urls[definition.id] = homeUrl(definition.id);
+    }
   }
   return urls;
 }
@@ -648,21 +658,55 @@ function renderHome(versions, language) {
           <h1>CarpetPlus</h1>
           <p class="home-subtitle">${escapeHtml(labels.homeSubtitle)}</p>
         </header>
-        <a class="home-version-button" href="${versionsUrl(language)}">
-          <span>${escapeHtml(labels.allVersions)}</span>
-          <small>${escapeHtml(versionCount)} →</small>
-        </a>
-        <section class="home-download-section">
-          <h2>${escapeHtml(labels.downloads)}</h2>
-          <div class="home-downloads">
-            <a href="${githubUrl}/releases" rel="noreferrer" target="_blank">GitHub Releases</a>
-            <a href="https://www.curseforge.com/minecraft/mc-mods/carpetplus" rel="noreferrer" target="_blank">CurseForge</a>
-            <a href="https://modrinth.com/mod/carpetplus-ohhapple" rel="noreferrer" target="_blank">Modrinth</a>
-          </div>
-        </section>
+        <div class="home-actions">
+          <a class="home-version-button" href="${versionsUrl(language)}">
+            <span>${escapeHtml(labels.allVersions)}</span>
+            <small>${escapeHtml(versionCount)} →</small>
+          </a>
+          <a class="home-version-button" href="${downloadsUrl(language)}">
+            <span>${escapeHtml(labels.downloads)}</span>
+            <small>GitHub Releases · CurseForge · Modrinth →</small>
+          </a>
+        </div>
       </div>`,
     language,
     languageUrls: languageUrlsFor(versions, language),
+  });
+}
+
+function renderDownloadsPage(versions, language) {
+  const labels = ui[language];
+  const items = [
+    {
+      label: 'GitHub Releases',
+      url: `${githubUrl}/releases`,
+      source: 'GitHub',
+    },
+    {
+      label: 'CurseForge',
+      url: 'https://www.curseforge.com/minecraft/mc-mods/carpetplus',
+      source: 'CurseForge',
+    },
+    {
+      label: 'Modrinth',
+      url: 'https://modrinth.com/mod/carpetplus-ohhapple',
+      source: 'Modrinth',
+    },
+  ].map((item) => `
+    <a class="version-row" href="${item.url}" target="_blank" rel="noreferrer">
+      <strong>${escapeHtml(item.label)}</strong>
+      <span class="version-row__status">${escapeHtml(item.source)} ↗</span>
+    </a>`).join('');
+
+  return renderShell({
+    title: labels.downloads,
+    body: `
+      <div class="versions-page container">
+        <h1>${escapeHtml(labels.downloads)}</h1>
+        <div class="version-list">${items}</div>
+      </div>`,
+    language,
+    languageUrls: languageUrlsFor(versions, language, 'downloads'),
   });
 }
 
@@ -845,6 +889,10 @@ async function main() {
     writeFile(
       path.join(prefix, 'versions', 'index.html'),
       renderVersionsPage(versions, definition.id),
+    );
+    writeFile(
+      path.join(prefix, 'downloads', 'index.html'),
+      renderDownloadsPage(versions, definition.id),
     );
     writeFile(
       path.join(prefix, 'docs', 'index.html'),
