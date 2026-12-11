@@ -13,7 +13,7 @@ CarpetPlus 是一个 Carpet 拓展模组，为 Minecraft 增加了一些实用�
 
 ## 隐私提示
 
-不要分享本地 `config/carpetplus` 目录中的 `music-account`、`favorites` 和 `playlists` 等文件，它们可能包含网易云音乐登录凭据、收藏和歌单信息。
+不要分享本地 `config/carpetplus` 目录中的 `music-account`、`favorites` 和 `playlists` 等文件，它们可能包含音乐平台登录凭据、收藏和歌单信息。
 
 ## 更新日志
 
