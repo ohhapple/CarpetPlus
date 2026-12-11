@@ -5,7 +5,7 @@ const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
 const languagePicker = document.querySelector('[data-language-picker]');
 
 function normalize(value) {
-  return String(value || '').toLocaleLowerCase();
+  return String(value || '').toLowerCase();
 }
 
 function updateThemeLabel() {

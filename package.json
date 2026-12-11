@@ -6,7 +6,8 @@
   "scripts": {
     "collect": "node scripts/collect-docs.mjs",
     "build": "node scripts/build-site.mjs",
-    "verify": "node scripts/verify-site.mjs"
+    "verify": "node scripts/verify-site.mjs",
+    "history:prune": "node scripts/prune-github-history.mjs"
   },
   "dependencies": {
     "marked": "17.0.5"

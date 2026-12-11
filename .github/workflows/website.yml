@@ -23,7 +23,9 @@ concurrency:
 jobs:
   build:
     permissions:
+      actions: write
       contents: read
+      deployments: write
       pages: read
     runs-on: ubuntu-latest
     steps:
@@ -58,6 +60,28 @@ jobs:
         with:
           path: build/site-cache
           key: carpetplus-site-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Prune old site caches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_CACHE_KEY: carpetplus-site-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh cache list --limit 100 --json id,key \
+            --jq '.[] | select(.key | startswith("carpetplus-site-")) | select(.key != $ENV.CURRENT_CACHE_KEY) | .id' |
+          while read -r cache_id; do
+            if [ -n "$cache_id" ]; then
+              gh cache delete "$cache_id" --confirm
+            fi
+          done
+      - name: Prune old workflow and deployment records
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          KEEP_WORKFLOW_RUNS: 5
+          KEEP_DEPLOYMENTS: 5
+        run: npm run history:prune
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -719,12 +719,14 @@ function renderContentMarkdown(markdown, pages, markedApi) {
       } catch {
         normalized = pathname;
       }
-      normalized = normalized.replace(/^\/+|\/+$/g, '');
+        normalized = normalized
+          .replace(/\.mdx?$/i, '')
+          .replace(/^\/+|\/+$/g, '');
       const target = pages.find((page) => (
         page.id === normalized || page.path === normalized
       ));
       if (target) {
-        token.href = `${urlForPage(target)}${suffix}`;
+          token.href = `${target.url}${suffix}`;
       }
     },
   });
@@ -1101,12 +1103,12 @@ function renderNotFoundPage(context, latestUrl) {
     title: context.labels.notFound,
     body: `
       <section class="not-found container">
-        <p class="eyebrow">404</p>
+          <p class="not-found__code">404</p>
         <h1>${escapeHtml(context.labels.notFound)}</h1>
         <p>${escapeHtml(context.labels.notFoundBody)}</p>
-        <div class="hero__actions">
-          <a class="button button--primary" href="${latestUrl}">${escapeHtml(context.labels.latestDocs)}</a>
-          <a class="button button--secondary" href="${context.urls.homeUrl(context.language)}">${escapeHtml(context.labels.home)}</a>
+          <div class="home-actions">
+            <a class="home-version-button" href="${latestUrl}">${escapeHtml(context.labels.latestDocs)}</a>
+            <a class="home-version-button" href="${context.urls.homeUrl(context.language)}">${escapeHtml(context.labels.home)}</a>
         </div>
       </section>`,
   });
@@ -1198,13 +1200,22 @@ function collectDocuments(versions, markedApi, buildVersionIds, cachedState, ver
       }
       applyVersionDocuments(
         version,
-        cachedDocuments.map((doc) => ({
-          ...doc,
-          html: contentCache.get(doc.contentKey)?.contentHtml,
-          outline: contentCache.get(doc.contentKey)?.outline || [],
-          version,
-          sourcePath: path.join(versionDocsRoot, doc.relativePath),
-        })),
+        cachedDocuments.map((doc) => {
+          const cachedContent = contentCache.get(doc.contentKey);
+          if (!cachedContent || typeof cachedContent.contentHtml !== 'string') {
+            throw new Error(
+              `Cached content is missing for ${version.id}/${doc.relativePath}. `
+              + 'The version build cache is incomplete.',
+            );
+          }
+          return {
+            ...doc,
+            html: cachedContent.contentHtml,
+            outline: cachedContent.outline || [],
+            version,
+            sourcePath: path.join(versionDocsRoot, doc.relativePath),
+          };
+        }),
         sourceState.allFiles,
       );
       continue;

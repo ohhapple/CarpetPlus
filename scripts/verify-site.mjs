@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { loadLanguages } from './build-site.mjs';
 
 const frameworkRoot = process.cwd();
@@ -80,6 +81,16 @@ const baseUrl = normalizeBaseUrl(
 const files = walkFiles(distRoot);
 const htmlFiles = files.filter((file) => file.endsWith('.html'));
 const errors = [];
+
+const builtSiteJs = path.join(distRoot, 'assets', 'site.js');
+if (fs.existsSync(builtSiteJs)) {
+  try {
+    execFileSync(process.execPath, ['--check', builtSiteJs], { stdio: 'pipe' });
+  } catch (error) {
+    const details = error.stderr?.toString().trim() || error.message;
+    errors.push(`Generated site.js has invalid syntax: ${details}`);
+  }
+}
 
 const localeIds = new Set(definitions.map((definition) => definition.id));
 const activeDefinitions = definitions;

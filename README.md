@@ -79,6 +79,10 @@ website/metadata.json
 GitHub Actions 会把构建状态持久保存在 `build/site-cache` 缓存中。最终仍会上传完整静态站点，因为 GitHub Pages 使用整站 artifact 部署；这部分无法只替换单个目录。
 
 缓存只有在网站校验成功后才会更新，构建或校验失败不会覆盖上一份可用缓存。
+保存新缓存后会自动删除旧的 `carpetplus-site-` 缓存，避免缓存持续累积。
+
+每次部署后的历史清理会保留最近 5 次已完成工作流运行和最近 5 次
+GitHub Pages deployments，其余记录自动删除。
 
 ## 页头文件
 
