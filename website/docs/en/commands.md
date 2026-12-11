@@ -1,6 +1,6 @@
 ---
 title: Commands
-sidebar_position: 4
+sidebar_position: 3
 ---
 
 # Commands
@@ -9,7 +9,7 @@ sidebar_position: 4
 
 Requests the render frame rate from an online client.
 
-```text
+```red
 /getPlayerFps <player>
 /getPlayerFps help
 ```
