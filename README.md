@@ -1,6 +1,8 @@
 # CarpetPlus
 [![License](https://img.shields.io/github/license/ohhapple/CarpetPlus.svg?label=License&color=blue)](https://choosealicense.com/licenses/lgpl-3.0/)
 [![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/ohhapple/CarpetPlus/total?color=161616&label=Github%20downloads)](https://github.com/ohhapple/CarpetPlus/releases)
+[![CurseForge](https://img.shields.io/curseforge/dt/1798568?label=CurseForge%20Downloads&color=orange)](https://www.curseforge.com/minecraft/mc-mods/carpetplus)
+[![Modrinth](https://img.shields.io/modrinth/dt/ef6KK3nr?label=Modrinth%20Downloads)](https://modrinth.com/mod/carpetplus-ohhapple)
 
 ## 文档
 
