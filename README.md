@@ -6,7 +6,7 @@
 
 ## 文档
 
-https://ohhapple.github.io/CarpetPlus/docs/26.4/
+[https://ohhapple.github.io/CarpetPlus/](https://ohhapple.github.io/CarpetPlus/)
 
 ## 构建
 

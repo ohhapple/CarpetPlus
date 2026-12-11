@@ -1,45 +1,44 @@
 ---
 title: Rules
-sidebar_position: 3
+sidebar_position: 2
 ---
 
 # Rules
 
-```text
+```red
 /carpet <rule> <value>
 ```
 
 Most rules are also available in the client rule GUI.
 
-## Player and mobs
-
-### SuperWindCharge
+### Wind Bullet Rasengan Shuriken（SuperWindCharge）
 
 Enables the special wind-charge behavior.
 
 - Type: `boolean`
 - Default: `false`
 - Values: `false`, `true`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-### VillageAlwaysBreed
+### The villagers have been breeding（VillageAlwaysBreed）
 
 Keeps villagers able to breed.
 
 - Type: `boolean`
 - Default: `false`
 - Values: `false`, `true`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-## Super sponge
-
-### SuperSponge
+### Super Sponge Mode（SuperSponge）
 
 Enables extended sponge behavior.
 
 - Type: `String`
 - Default: `false`
 - Values: `false`, `water`, `lava`, `both`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-### SuperSpongeRadius
+### Super Sponge Effective Radius (Super Sponge Required)（SuperSpongeRadius）
 
 Sets the super sponge radius.
 
@@ -47,17 +46,17 @@ Sets the super sponge radius.
 - Default: `6`
 - Common values: `0`, `6`, `10`, `20`, `100`
 - Must be non-negative
+- Categories: `OHHAPPLE`, `FEATURE`
 
-## Recipes and blocks
-
-### concreteBurnedIntoglass
+### concretePowderBurnsGlass（concreteBurnedIntoglass）
 
 Enables recipes that turn concrete powder into matching stained glass.
 
 - Type: `boolean`
 - Default: `false`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-### ShulkerBoxNested
+### shulkerBoxNesting（ShulkerBoxNested）
 
 Controls shulker box nesting.
 
@@ -68,70 +67,86 @@ Controls shulker box nesting.
   - `player`: player actions only
   - `redstone`: hoppers and dispensers only
   - `both`: all actions
+- Categories: `OHHAPPLE`, `FEATURE`
 
-## Stackable items
-
-Values are `1`, `16`, or `64`. Default: `1`.
-
-### StackablePotion
+### thePotionsAreStackable（StackablePotion）
 
 Potion stack size.
 
-### StackableEnchantedBook
+- Type: `int`
+- Default: `1`
+- Values: `1`, `16`, `64`
+- Categories: `OHHAPPLE`, `FEATURE`
+
+### enchantedBooksAreStackable（StackableEnchantedBook）
 
 Enchanted book stack size.
 
-### StackableTotemOfUndying
+- Type: `int`
+- Default: `1`
+- Values: `1`, `16`, `64`
+- Categories: `OHHAPPLE`, `FEATURE`
+
+### theTotemOfImmortalityCanBeStacked（StackableTotemOfUndying）
 
 Totem of Undying stack size.
 
-### StackableMilkBucket
+- Type: `int`
+- Default: `1`
+- Values: `1`, `16`, `64`
+- Categories: `OHHAPPLE`, `FEATURE`
+
+### StackableMilkBucket（StackableMilkBucket）
 
 Milk bucket stack size.
 
-## Equipment
+- Type: `int`
+- Default: `1`
+- Values: `1`, `16`, `64`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-### EquipmentUnbreak
+### equipmentDoesNotConsumeDurability（EquipmentUnbreak）
 
 Prevents equipment durability loss.
 
 - Type: `boolean`
 - Default: `false`
+- Categories: `OHHAPPLE`, `FEATURE`
 
-## Network and commands
-
-### CarpetPlusNetwork
+### CarpetPlus network protocol handles the master switch（CarpetPlusNetwork）
 
 Master switch for CarpetPlus networking.
 
 - Type: `boolean`
 - Default: `true`
+- Categories: `OHHAPPLE`, `plus_network`
 
 When disabled, multiplayer queues, channel state, mod lists, and remote queries are unavailable.
 
-### GetPlayerFps
+### getServerPlayerFPS（GetPlayerFps）
 
 Permission for `/getPlayerFps`.
 
 - Type: `String`
 - Default: `false`
 - Values: `0`, `1`, `2`, `3`, `4`, `ops`, `true`, `false`
+- Categories: `OHHAPPLE`, `plus_network`, `COMMAND`
 
-### GetPlayerModList
+### getPlayerModList（GetPlayerModList）
 
 Permission for `/getPlayerModList`.
 
 - Type: `String`
 - Default: `false`
 - Values: `0`, `1`, `2`, `3`, `4`, `ops`, `true`, `false`
+- Categories: `OHHAPPLE`, `plus_network`, `COMMAND`
 
-## Music
-
-### AmethystShardMusicChannel
+### amethystFragmentMusicChannel（AmethystShardMusicChannel）
 
 Master switch for the amethyst shard music channel.
 
 - Type: `boolean`
 - Default: `false`
+- Categories: `OHHAPPLE`, `FEATURE`
 
 Enables `++cp music`, the amethyst shard shortcut, and multiplayer channels.
