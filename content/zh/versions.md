@@ -3,7 +3,7 @@ title: 全部版本
 language: zh
 ---
 
-# 全部版本
+# {blue}全部版本{/blue}
 
 ```versions
 ```

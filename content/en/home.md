@@ -3,9 +3,9 @@ title: CarpetPlus
 language: en
 ---
 
-# CarpetPlus
+# {jeb_}CarpetPlus{/jeb_}
 
-CarpetPlus is a Carpet expansion mod that adds some practical and personalized little features to Minecraft.
+{jeb_}CarpetPlus{/jeb_} is a {blue}Carpet{/blue} expansion mod that adds some {red}practical{/red} and {jeb_}personalized{/jeb_} little features to {green}Minecraft{/green}.
 
 ```button
 text: All versions

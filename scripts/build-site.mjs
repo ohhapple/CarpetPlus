@@ -217,7 +217,7 @@ function renderGenericCode(text) {
 function renderCodeBlock(token) {
   const language = String(token.lang || '').trim().split(/\s+/)[0].toLocaleLowerCase();
   const colors = new Set([
-    'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'gray',
+    'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'gray', 'jeb_',
   ]);
   const classes = [];
   if (language) {
@@ -230,6 +230,40 @@ function renderCodeBlock(token) {
   const text = String(token.text || '').replace(/\n$/, '');
   const content = language === 'code' ? renderGenericCode(text) : escapeHtml(text);
   return `<pre><code${className}>${content}</code></pre>\n`;
+}
+
+const inlineColorNames = new Set([
+  'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'gray', 'jeb_',
+]);
+
+function createInlineColorExtension() {
+  return {
+    name: 'inlineColor',
+    level: 'inline',
+    start(source) {
+      const match = /\{[a-z_]+\}/i.exec(source);
+      return match ? match.index : -1;
+    },
+    tokenizer(source) {
+      const match = /^\{([a-z_]+)\}([\s\S]*?)\{\/\1\}/i.exec(source);
+      if (!match) {
+        return undefined;
+      }
+      const color = match[1].toLocaleLowerCase('en');
+      if (!inlineColorNames.has(color)) {
+        return undefined;
+      }
+      return {
+        type: 'inlineColor',
+        raw: match[0],
+        color,
+        tokens: this.lexer.inlineTokens(match[2]),
+      };
+    },
+    renderer(token) {
+      return `<span class="inline-color-${token.color}">${this.parser.parseInline(token.tokens)}</span>`;
+    },
+  };
 }
 
 function walkFiles(root, relative = '') {
@@ -425,6 +459,57 @@ function expandComponentText(value, labels, versions) {
     .replaceAll('{versions}', labels.formatVersions(versions.length));
 }
 
+function renderInlineColoredText(value) {
+  const source = String(value || '');
+
+  function findClosingColor(start, end, color) {
+    let depth = 0;
+    for (const match of source.slice(start, end).matchAll(/\{([a-z_]+)\}|\{\/([a-z_]+)\}/gi)) {
+      const opening = match[1]?.toLocaleLowerCase('en');
+      const closing = match[2]?.toLocaleLowerCase('en');
+      if (!inlineColorNames.has(opening || closing)) {
+        continue;
+      }
+      if (opening === color) {
+        depth += 1;
+      } else if (closing === color) {
+        if (depth === 0) {
+          return start + match.index;
+        }
+        depth -= 1;
+      }
+    }
+    return -1;
+  }
+
+  function renderRange(start, end) {
+    let html = '';
+    let cursor = start;
+    for (const match of source.slice(start, end).matchAll(/\{([a-z_]+)\}|\{\/([a-z_]+)\}/gi)) {
+      const color = match[1]?.toLocaleLowerCase('en');
+      if (!color || !inlineColorNames.has(color)) {
+        continue;
+      }
+      const openingStart = start + match.index;
+      if (openingStart < cursor) {
+        continue;
+      }
+      const openingEnd = openingStart + match[0].length;
+      const closingStart = findClosingColor(openingEnd, end, color);
+      if (closingStart < 0) {
+        continue;
+      }
+      const closingEnd = closingStart + color.length + 3;
+      html += escapeHtml(source.slice(cursor, openingStart));
+      html += `<span class="inline-color-${color}">${renderRange(openingEnd, closingStart)}</span>`;
+      cursor = closingEnd;
+    }
+    return html + escapeHtml(source.slice(cursor, end));
+  }
+
+  return renderRange(0, source.length);
+}
+
 function renderButtonComponent(attributes, context, page, style) {
   const href = attributes.href || attributes.url;
   if (!href) {
@@ -440,17 +525,20 @@ function renderButtonComponent(attributes, context, page, style) {
     && !resolvedHref.startsWith('#');
   const target = attributes.target || (external ? '_blank' : '');
   const summary = expandComponentText(attributes.summary, context.labels, context.versions);
+  const textHtml = renderInlineColoredText(text);
+  const summaryHtml = renderInlineColoredText(summary);
+  const sourceHtml = renderInlineColoredText(attributes.source);
   const variant = attributes.variant || 'primary';
   if (style !== 'header' && variant === 'secondary') {
     return `<a class="version-row" href="${escapeHtml(resolvedHref)}"${target ? ` target="${escapeHtml(target)}" rel="noreferrer"` : ''}>
-      <strong>${escapeHtml(text)}</strong>
-      <span class="version-row__status">${escapeHtml(attributes.source ? `${attributes.source} ↗` : (summary || '↗'))}</span>
+      <strong>${textHtml}</strong>
+      <span class="version-row__status">${attributes.source ? `${sourceHtml} ↗` : (summaryHtml || '↗')}</span>
     </a>`;
   }
   const className = style === 'header' ? 'nav-version-link' : 'home-version-button';
   return `<a class="${className}" href="${escapeHtml(resolvedHref)}"${target ? ` target="${escapeHtml(target)}" rel="noreferrer"` : ''}>
-    <span>${escapeHtml(text)}</span>
-    ${summary ? `<small>${escapeHtml(summary)} →</small>` : ''}
+    <span>${textHtml}</span>
+    ${summary ? `<small>${summaryHtml} →</small>` : ''}
   </a>`;
 }
 
@@ -698,6 +786,7 @@ function renderContentMarkdown(markdown, pages, markedApi) {
     return `<h${token.depth} id="${escapeHtml(token.headingId)}">${innerHtml}</h${token.depth}>`;
   };
   marked.use({
+    extensions: [createInlineColorExtension()],
     renderer,
     walkTokens(token) {
       if (token.type === 'heading') {
@@ -734,7 +823,11 @@ function renderContentMarkdown(markdown, pages, markedApi) {
 }
 
 function headingText(markdown) {
-  return markdown
+  const colorNames = [...inlineColorNames].join('|');
+  const withoutColorMarkers = colorNames
+    ? markdown.replace(new RegExp(`\\{/?(?:${colorNames})\\}`, 'gi'), '')
+    : markdown;
+  return withoutColorMarkers
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
@@ -1284,6 +1377,7 @@ function collectDocuments(versions, markedApi, buildVersionIds, cachedState, ver
         return `<h${token.depth} id="${escapeHtml(token.headingId)}">${innerHtml}</h${token.depth}>`;
       };
       marked.use({
+          extensions: [createInlineColorExtension()],
         renderer,
         walkTokens(token) {
           if (token.type === 'heading') {

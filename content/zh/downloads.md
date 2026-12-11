@@ -3,7 +3,7 @@ title: 下载
 language: zh
 ---
 
-# 下载
+# {green}下载{/green}
 
 ```button
 text: GitHub Releases
@@ -13,14 +13,14 @@ source: GitHub
 ```
 
 ```button
-text: CurseForge
+text: {orange}CurseForge{/orange}
 href: https://www.curseforge.com/minecraft/mc-mods/carpetplus
 variant: secondary
 source: CurseForge
 ```
 
 ```button
-text: Modrinth
+text: {green}Modrinth{/green}
 href: https://modrinth.com/mod/carpetplus-ohhapple
 variant: secondary
 source: Modrinth

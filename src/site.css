@@ -698,40 +698,76 @@ svg {
   color: var(--code-punctuation);
 }
 
-.code-color-red {
+.code-color-red,
+.inline-color-red {
   color: var(--code-red);
 }
 
-.code-color-orange {
+.code-color-orange,
+.inline-color-orange {
   color: var(--code-orange);
 }
 
-.code-color-yellow {
+.code-color-yellow,
+.inline-color-yellow {
   color: var(--code-yellow);
 }
 
-.code-color-green {
+.code-color-green,
+.inline-color-green {
   color: var(--code-green);
 }
 
-.code-color-cyan {
+.code-color-cyan,
+.inline-color-cyan {
   color: var(--code-cyan);
 }
 
-.code-color-blue {
+.code-color-blue,
+.inline-color-blue {
   color: var(--code-blue);
 }
 
-.code-color-purple {
+.code-color-purple,
+.inline-color-purple {
   color: var(--code-purple);
 }
 
-.code-color-pink {
+.code-color-pink,
+.inline-color-pink {
   color: var(--code-pink);
 }
 
-.code-color-gray {
+.code-color-gray,
+.inline-color-gray {
   color: var(--code-gray);
+}
+
+.doc-content pre code.code-color-jeb_,
+.inline-color-jeb_ {
+  animation: jeb-color-shift 6s linear infinite;
+  background: linear-gradient(
+    90deg,
+    #ff4d4d,
+    #ffa64d,
+    #fff04d,
+    #4dff88,
+    #4dd2ff,
+    #7a4dff,
+    #ff4dd2,
+    #ff4d4d
+  );
+  background-clip: text;
+  background-size: 300% 100%;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes jeb-color-shift {
+  to {
+    background-position: 300% 0;
+  }
 }
 
 .doc-content blockquote {
@@ -1127,5 +1163,10 @@ svg {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .doc-content pre code.code-color-jeb_,
+  .inline-color-jeb_ {
+    animation: none;
   }
 }

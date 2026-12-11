@@ -3,7 +3,7 @@ title: All versions
 language: en
 ---
 
-# All versions
+# {blue}All versions{/blue}
 
 ```versions
 ```

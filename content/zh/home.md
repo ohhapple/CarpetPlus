@@ -3,9 +3,9 @@ title: CarpetPlus
 language: zh
 ---
 
-# CarpetPlus
+# {jeb_}CarpetPlus{/jeb_}
 
-CarpetPlus 是一个 Carpet 拓展模组，为 Minecraft 增加了一些实用性和个性化的小功能。
+{jeb_}CarpetPlus{/jeb_} 是一个 {blue}Carpet{/blue} 拓展模组，为 {green}Minecraft{/green} 增加了一些{red}实用性{/red}和 {jeb_}个性化{/jeb_} 的小功能。
 
 ```button
 text: 全部版本
