@@ -12,7 +12,10 @@
 .\gradlew.bat build
 ~~~
 
-# 文档主页：https://ohhapple.github.io/CarpetPlus
+## 文档
+
+[https://ohhapple.github.io/CarpetPlus/](https://ohhapple.github.io/CarpetPlus/)
+
 # 相关规则指令
 ~~~
 /carpet SuperWindCharge [boolean default=false] 风弹螺旋丸手里剑

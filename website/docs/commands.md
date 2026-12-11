@@ -1,6 +1,6 @@
 ---
 title: 命令
-sidebar_position: 4
+sidebar_position: 3
 ---
 
 # 命令
@@ -9,7 +9,7 @@ sidebar_position: 4
 
 请求在线客户端的渲染帧率。
 
-```text
+```red
 /getPlayerFps <player>
 /getPlayerFps help
 ```
@@ -24,7 +24,7 @@ sidebar_position: 4
 
 获取在线玩家的模组清单。
 
-```text
+```red
 /getPlayerModList <player>
 /getPlayerModList help
 ```
