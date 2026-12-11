@@ -3,9 +3,9 @@ title: Commands
 sidebar_position: 3
 ---
 
-# Commands
+# {red}Commands{/red}
 
-## `/getPlayerFps`
+## {red}`/getPlayerFps`{/red}
 
 Requests the render frame rate from an online client.
 
@@ -16,11 +16,11 @@ Requests the render frame rate from an online client.
 
 Requirements:
 
-- The `GetPlayerFps` rule allows the sender.
-- The target client supports CarpetPlus FPS queries.
-- CarpetPlus networking is enabled.
+- The {cyan}`GetPlayerFps`{/cyan} rule allows the sender.
+- The target client {green}supports{/green} CarpetPlus FPS queries.
+- CarpetPlus networking is {green}enabled{/green}.
 
-## `/getPlayerModList`
+## {red}`/getPlayerModList`{/red}
 
 Returns an online player's mod list.
 
@@ -31,17 +31,17 @@ Returns an online player's mod list.
 
 Requirements:
 
-- `CarpetPlusNetwork` is enabled.
-- The `GetPlayerModList` rule allows the sender.
-- The target client completed the CarpetPlus handshake.
+- {cyan}`CarpetPlusNetwork`{/cyan} is {green}enabled{/green}.
+- The {cyan}`GetPlayerModList`{/cyan} rule allows the sender.
+- The target client {green}completed{/green} the CarpetPlus handshake.
 
 The result includes mod IDs, versions, types, and parent mod IDs.
 
 ## Rule GUI key
 
-The default key is `V`. Change it under **CarpetPlus** in vanilla controls.
+The default key is {yellow}`V`{/yellow}. Change it under {purple}**CarpetPlus**{/purple} in vanilla controls.
 
 Requirements:
 
-- `CarpetPlusNetwork` is enabled.
+- {cyan}`CarpetPlusNetwork`{/cyan} is {green}enabled{/green}.
 - The player has permission to view or edit rules.

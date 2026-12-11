@@ -3,7 +3,7 @@ title: Rules
 sidebar_position: 2
 ---
 
-# Rules
+# {red}Rules{/red}
 
 ```red
 /carpet <rule> <value>
@@ -11,142 +11,142 @@ sidebar_position: 2
 
 Most rules are also available in the client rule GUI.
 
-### Wind Bullet Rasengan Shuriken（SuperWindCharge）
+### Wind Bullet Rasengan Shuriken（{cyan}SuperWindCharge{/cyan}）
 
 Enables the special wind-charge behavior.
 
-- Type: `boolean`
-- Default: `false`
-- Values: `false`, `true`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`false`{/orange}
+- Values: {green}`false`{/green}, {green}`true`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### The villagers have been breeding（VillageAlwaysBreed）
+### The villagers have been breeding（{cyan}VillageAlwaysBreed{/cyan}）
 
 Keeps villagers able to breed.
 
-- Type: `boolean`
-- Default: `false`
-- Values: `false`, `true`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`false`{/orange}
+- Values: {green}`false`{/green}, {green}`true`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### Super Sponge Mode（SuperSponge）
+### Super Sponge Mode（{cyan}SuperSponge{/cyan}）
 
 Enables extended sponge behavior.
 
-- Type: `String`
-- Default: `false`
-- Values: `false`, `water`, `lava`, `both`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`String`{/blue}
+- Default: {orange}`false`{/orange}
+- Values: {green}`false`{/green}, {green}`water`{/green}, {green}`lava`{/green}, {green}`both`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### Super Sponge Effective Radius (Super Sponge Required)（SuperSpongeRadius）
+### Super Sponge Effective Radius (Super Sponge Required)（{cyan}SuperSpongeRadius{/cyan}）
 
 Sets the super sponge radius.
 
-- Type: `int`
-- Default: `6`
-- Common values: `0`, `6`, `10`, `20`, `100`
-- Must be non-negative
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`int`{/blue}
+- Default: {orange}`6`{/orange}
+- Common values: {green}`0`{/green}, {green}`6`{/green}, {green}`10`{/green}, {green}`20`{/green}, {green}`100`{/green}
+- Must be {yellow}non-negative{/yellow}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### concretePowderBurnsGlass（concreteBurnedIntoglass）
+### concretePowderBurnsGlass（{cyan}concreteBurnedIntoglass{/cyan}）
 
 Enables recipes that turn concrete powder into matching stained glass.
 
-- Type: `boolean`
-- Default: `false`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`false`{/orange}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### shulkerBoxNesting（ShulkerBoxNested）
+### shulkerBoxNesting（{cyan}ShulkerBoxNested{/cyan}）
 
 Controls shulker box nesting.
 
-- Type: `String`
-- Default: `false`
+- Type: {blue}`String`{/blue}
+- Default: {orange}`false`{/orange}
 - Values:
-  - `false`: no nesting
-  - `player`: player actions only
-  - `redstone`: hoppers and dispensers only
-  - `both`: all actions
-- Categories: `OHHAPPLE`, `FEATURE`
+  - {green}`false`{/green}: no nesting
+  - {green}`player`{/green}: player actions only
+  - {green}`redstone`{/green}: hoppers and dispensers only
+  - {green}`both`{/green}: all actions
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### thePotionsAreStackable（StackablePotion）
+### thePotionsAreStackable（{cyan}StackablePotion{/cyan}）
 
 Potion stack size.
 
-- Type: `int`
-- Default: `1`
-- Values: `1`, `16`, `64`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`int`{/blue}
+- Default: {orange}`1`{/orange}
+- Values: {green}`1`{/green}, {green}`16`{/green}, {green}`64`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### enchantedBooksAreStackable（StackableEnchantedBook）
+### enchantedBooksAreStackable（{cyan}StackableEnchantedBook{/cyan}）
 
 Enchanted book stack size.
 
-- Type: `int`
-- Default: `1`
-- Values: `1`, `16`, `64`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`int`{/blue}
+- Default: {orange}`1`{/orange}
+- Values: {green}`1`{/green}, {green}`16`{/green}, {green}`64`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### theTotemOfImmortalityCanBeStacked（StackableTotemOfUndying）
+### theTotemOfImmortalityCanBeStacked（{cyan}StackableTotemOfUndying{/cyan}）
 
 Totem of Undying stack size.
 
-- Type: `int`
-- Default: `1`
-- Values: `1`, `16`, `64`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`int`{/blue}
+- Default: {orange}`1`{/orange}
+- Values: {green}`1`{/green}, {green}`16`{/green}, {green}`64`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### StackableMilkBucket（StackableMilkBucket）
+### StackableMilkBucket（{cyan}StackableMilkBucket{/cyan}）
 
 Milk bucket stack size.
 
-- Type: `int`
-- Default: `1`
-- Values: `1`, `16`, `64`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`int`{/blue}
+- Default: {orange}`1`{/orange}
+- Values: {green}`1`{/green}, {green}`16`{/green}, {green}`64`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### equipmentDoesNotConsumeDurability（EquipmentUnbreak）
+### equipmentDoesNotConsumeDurability（{cyan}EquipmentUnbreak{/cyan}）
 
 Prevents equipment durability loss.
 
-- Type: `boolean`
-- Default: `false`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`false`{/orange}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
-### CarpetPlus network protocol handles the master switch（CarpetPlusNetwork）
+### CarpetPlus network protocol handles the master switch（{cyan}CarpetPlusNetwork{/cyan}）
 
 Master switch for CarpetPlus networking.
 
-- Type: `boolean`
-- Default: `true`
-- Categories: `OHHAPPLE`, `plus_network`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`true`{/orange}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`plus_network`{/purple}
 
 When disabled, multiplayer queues, channel state, mod lists, and remote queries are unavailable.
 
-### getServerPlayerFPS（GetPlayerFps）
+### getServerPlayerFPS（{cyan}GetPlayerFps{/cyan}）
 
 Permission for `/getPlayerFps`.
 
-- Type: `String`
-- Default: `false`
-- Values: `0`, `1`, `2`, `3`, `4`, `ops`, `true`, `false`
-- Categories: `OHHAPPLE`, `plus_network`, `COMMAND`
+- Type: {blue}`String`{/blue}
+- Default: {orange}`false`{/orange}
+- Values: {green}`0`{/green}, {green}`1`{/green}, {green}`2`{/green}, {green}`3`{/green}, {green}`4`{/green}, {green}`ops`{/green}, {green}`true`{/green}, {green}`false`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`plus_network`{/purple}, {purple}`COMMAND`{/purple}
 
-### getPlayerModList（GetPlayerModList）
+### getPlayerModList（{cyan}GetPlayerModList{/cyan}）
 
 Permission for `/getPlayerModList`.
 
-- Type: `String`
-- Default: `false`
-- Values: `0`, `1`, `2`, `3`, `4`, `ops`, `true`, `false`
-- Categories: `OHHAPPLE`, `plus_network`, `COMMAND`
+- Type: {blue}`String`{/blue}
+- Default: {orange}`false`{/orange}
+- Values: {green}`0`{/green}, {green}`1`{/green}, {green}`2`{/green}, {green}`3`{/green}, {green}`4`{/green}, {green}`ops`{/green}, {green}`true`{/green}, {green}`false`{/green}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`plus_network`{/purple}, {purple}`COMMAND`{/purple}
 
-### amethystFragmentMusicChannel（AmethystShardMusicChannel）
+### amethystFragmentMusicChannel（{cyan}AmethystShardMusicChannel{/cyan}）
 
 Master switch for the amethyst shard music channel.
 
-- Type: `boolean`
-- Default: `false`
-- Categories: `OHHAPPLE`, `FEATURE`
+- Type: {blue}`boolean`{/blue}
+- Default: {orange}`false`{/orange}
+- Categories: {purple}`OHHAPPLE`{/purple}, {purple}`FEATURE`{/purple}
 
 Enables `++cp music`, the amethyst shard shortcut, and multiplayer channels.
