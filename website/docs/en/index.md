@@ -13,7 +13,7 @@ CarpetPlus is a Carpet expansion mod that adds some practical and personalized l
 
 ## Privacy Notice
 
-Do not share the `music-account`, `favorites`, or `playlists` files in the local `config/carpetplus` directory. They may contain NetEase Cloud Music login credentials, favorites, and playlists.
+Do not share the `music-account`, `favorites`, or `playlists` files in the local `config/carpetplus` directory. They may contain music platform login credentials, favorites, and playlists.
 
 ## Changelog
 
