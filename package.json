@@ -6,8 +6,7 @@
   "scripts": {
     "collect": "node scripts/collect-docs.mjs",
     "build": "node scripts/build-site.mjs",
-    "serve": "node scripts/serve-site.mjs",
-    "start": "npm run collect && npm run build && npm run serve -- --open"
+    "verify": "node scripts/verify-site.mjs"
   },
   "dependencies": {
     "marked": "17.0.5"

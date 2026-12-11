@@ -1,123 +1,187 @@
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-const frameworkRoot = process.cwd();
-const distRoot = path.join(frameworkRoot, 'dist');
-const versionsFile = path.join(frameworkRoot, 'versions.generated.json');
-const docsRoot = path.join(frameworkRoot, 'docs-branches');
-const githubUrl = 'https://github.com/ohhapple/CarpetPlus';
-const currentYear = new Date().getFullYear();
+let frameworkRoot;
+let distRoot;
+let versionsFile;
+let docsRoot;
+let contentRoot;
+let cacheRoot;
+let cacheDistRoot;
+let cacheStateFile;
+let pendingCacheRoot;
+let siteHeaders;
+let contentPages;
+let languageDefinitions;
+let defaultLanguage;
+let ui;
+let baseUrl;
+
+const BUILD_CACHE_SCHEMA = 4;
+const VERSION_DIRECTORY_TOKEN = '__CARPETPLUS_VERSION_DIRECTORY__';
+
+const defaultUi = {
+  docs: 'Documentation',
+  authorLabel: 'Author',
+  issuesLabel: 'Issues',
+  latest: 'Latest',
+  previousVersion: 'Previous version',
+  contents: 'Contents',
+  previous: 'Previous',
+  next: 'Next',
+  pagination: 'Documentation pages',
+  versionSearchPlaceholder: 'Search Minecraft versions…',
+  noVersionResults: 'No matching versions',
+  ruleSearchPlaceholder: 'Search rules…',
+  noRuleResults: 'No matching rules',
+  commandSearchPlaceholder: 'Search commands…',
+  noCommandResults: 'No matching commands',
+  clear: 'Clear',
+  ruleCount: 'rules',
+  commandCount: 'commands',
+  themeToLight: 'Switch to light theme',
+  themeToDark: 'Switch to dark theme',
+  languageLabel: 'Language',
+  notFound: 'Page not found',
+  notFoundBody: 'This page may have moved.',
+  latestDocs: 'Open latest documentation',
+  noDocsForLanguage: 'This version is not available in this language',
+  skipToContent: 'Skip to content',
+  footer: 'Footer',
+  home: 'Home',
+  opening: 'Opening',
+  onThisPage: 'On this page',
+  defaultDescription: 'Project documentation',
+  formatMinecraftVersions: '{count} Minecraft versions',
+  formatVersions: '{count} versions',
+};
 
 function normalizeBaseUrl(value) {
   const withLeadingSlash = value.startsWith('/') ? value : `/${value}`;
   return withLeadingSlash.endsWith('/') ? withLeadingSlash : `${withLeadingSlash}/`;
 }
 
-const baseUrl = normalizeBaseUrl(process.env.DOCS_BASE_URL || '/CarpetPlus/');
-const languageDefinitions = [
-  { id: 'zh', htmlLang: 'zh-CN', label: '中文' },
-  { id: 'en', htmlLang: 'en', label: 'English' },
-];
-const ui = {
-  zh: {
-    docs: '文档',
-    versions: '版本',
-    downloads: '下载',
-    author: '作者',
-    issues: '问题反馈',
-    homeSubtitle: 'CarpetPlus 是一个 Carpet 拓展模组，为 Minecraft 增加了一些实用小功能。',
-    allVersions: '全部版本',
-    latest: '最新',
-    previousVersion: '历史版本',
-    contents: '文档目录',
-    previous: '上一页',
-    next: '下一页',
-    searchPlaceholder: '搜索文档…',
-    searching: '正在搜索…',
-    noSearchResults: '没有匹配的文档',
-    searchFailed: '搜索索引加载失败',
-    versionSearchPlaceholder: '搜索 Minecraft 版本…',
-    noVersionResults: '没有匹配的版本',
-    ruleSearchPlaceholder: '搜索规则名称或说明…',
-    noRuleResults: '没有匹配的规则',
-    commandSearchPlaceholder: '搜索命令或说明…',
-    noCommandResults: '没有匹配的命令',
-    clear: '清除',
-    ruleCount: '条规则',
-    commandCount: '条命令',
-    themeToLight: '切换到浅色主题',
-    themeToDark: '切换到深色主题',
-    language: '语言',
-    notFound: '没有找到这个页面',
-    notFoundBody: '文档可能已经移动。',
-    latestDocs: '前往最新文档',
-    noDocsForLanguage: '该版本暂无此语言文档',
-  },
-  en: {
-    docs: 'Documentation',
-    versions: 'Versions',
-    downloads: 'Downloads',
-    author: 'Author',
-    issues: 'Issues',
-    homeSubtitle: 'CarpetPlus is a Carpet extension mod that adds a set of small utilities to Minecraft.',
-    allVersions: 'All versions',
-    latest: 'Latest',
-    previousVersion: 'Previous version',
-    contents: 'Contents',
-    previous: 'Previous',
-    next: 'Next',
-    searchPlaceholder: 'Search documentation…',
-    searching: 'Searching…',
-    noSearchResults: 'No matching documents',
-    searchFailed: 'Failed to load the search index',
-    versionSearchPlaceholder: 'Search Minecraft versions…',
-    noVersionResults: 'No matching versions',
-    ruleSearchPlaceholder: 'Search rules…',
-    noRuleResults: 'No matching rules',
-    commandSearchPlaceholder: 'Search commands…',
-    noCommandResults: 'No matching commands',
-    clear: 'Clear',
-    ruleCount: 'rules',
-    commandCount: 'commands',
-    themeToLight: 'Switch to light theme',
-    themeToDark: 'Switch to dark theme',
-    language: 'Language',
-    notFound: 'Page not found',
-    notFoundBody: 'This page may have moved.',
-    latestDocs: 'Open latest documentation',
-    noDocsForLanguage: 'This version is not available in this language',
-  },
-};
+async function loadLanguages(root) {
+  const rootDirectory = path.join(root, 'content');
+  if (!fs.existsSync(rootDirectory)) {
+    throw new Error(`Content directory is missing: ${rootDirectory}`);
+  }
+
+  const headers = walkFiles(rootDirectory)
+    .filter((relativePath) => relativePath.endsWith('.md'))
+    .map((relativePath) => {
+      const sourcePath = path.join(rootDirectory, relativePath);
+      const source = fs.readFileSync(sourcePath, 'utf8');
+      const { attributes, body } = parseFrontMatter(source);
+      return { sourcePath, relativePath, attributes, body };
+    })
+    .filter((file) => file.attributes.kind === 'header')
+    .map((file) => {
+      const id = file.attributes.language || file.attributes.id;
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id || '')
+          || !file.attributes.htmlLang
+          || !file.attributes.label) {
+        throw new Error(`Invalid header file: ${file.sourcePath}`);
+      }
+      return { ...file, id };
+    });
+
+  if (headers.length === 0) {
+    throw new Error('No Markdown file with kind: header was found.');
+  }
+  const defaults = headers.filter((header) => isTrue(header.attributes.defaultLanguage));
+  if (defaults.length !== 1) {
+    throw new Error(`Exactly one header must set defaultLanguage: true; found ${defaults.length}.`);
+  }
+  const defaultHeader = defaults[0];
+  const definitions = [];
+  siteHeaders = {};
+  for (const header of headers) {
+    const merged = { ...defaultHeader.attributes, ...header.attributes };
+    const languageUi = {
+      ...defaultUi,
+      ...Object.fromEntries(
+        Object.entries(merged).filter(([key]) => key in defaultUi),
+      ),
+    };
+    for (const formatter of ['formatMinecraftVersions', 'formatVersions']) {
+      const template = String(languageUi[formatter]);
+      languageUi[formatter] = (count) => template.replaceAll('{count}', String(count));
+    }
+    siteHeaders[header.id] = {
+      ...merged,
+      language: header.id,
+      components: header.body.trim() ? header.body : defaultHeader.body,
+    };
+    definitions.push({
+      id: header.id,
+      htmlLang: merged.htmlLang,
+      label: merged.label,
+      order: Number.isFinite(Number(merged.order)) ? Number(merged.order) : 1000,
+      defaultLanguage: header.id === defaultHeader.id,
+      inheritPages: !isFalse(merged.inheritPages),
+      ui: languageUi,
+    });
+  }
+
+  definitions.sort((left, right) => (
+    left.order - right.order
+    || left.label.localeCompare(right.label)
+  ));
+  baseUrl = normalizeBaseUrl(
+    process.env.DOCS_BASE_URL || siteHeaders[defaultHeader.id].baseUrl || '/',
+  );
+  return {
+    definitions,
+    defaultLanguage: defaultHeader.id,
+    ui: Object.fromEntries(definitions.map((definition) => [definition.id, definition.ui])),
+    headers: siteHeaders,
+  };
+}
 
 function languageDefinition(language) {
-  return languageDefinitions.find((item) => item.id === language) || languageDefinitions[0];
+  return languageDefinitions.find((item) => item.id === language)
+    || languageDefinitions.find((item) => item.id === defaultLanguage)
+    || languageDefinitions[0];
 }
 
 function languagePrefix(language) {
-  return language === 'zh' ? '' : `${language}/`;
+  return languageDefinition(language).defaultLanguage ? '' : `${language}/`;
 }
 
-function homeUrl(language = 'zh') {
+function homeUrl(language = defaultLanguage) {
   return `${baseUrl}${languagePrefix(language)}`;
 }
 
-function versionsUrl(language = 'zh') {
-  return `${baseUrl}${languagePrefix(language)}versions/`;
+function findPage(pageId, language = defaultLanguage) {
+  return contentPages[language]?.find((page) => page.id === pageId);
 }
 
-function downloadsUrl(language = 'zh') {
-  return `${baseUrl}${languagePrefix(language)}downloads/`;
+function urlForPage(page, language = page.language) {
+  const route = page.path ? `${encodePath(page.path)}/` : '';
+  return `${baseUrl}${languagePrefix(language)}${route}`;
 }
+
+function pageUrl(pageId, language = defaultLanguage) {
+  const page = findPage(pageId, language);
+  if (!page) {
+    return '';
+  }
+  return urlForPage(page, language);
+}
+
+const htmlEscapes = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
 
 function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+  return String(value).replace(/[&<>"']/g, (character) => htmlEscapes[character]);
 }
 
 function encodePath(value) {
@@ -126,6 +190,46 @@ function encodePath(value) {
     .filter(Boolean)
     .map((segment) => encodeURIComponent(segment))
     .join('/');
+}
+
+function renderGenericCode(text) {
+  const pattern = /("[^"\n]*"|'[^'\n]*'|#[^\n]*|\/\/[^\n]*|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)*\b|[A-Za-z_][A-Za-z0-9_.-]*(?=\s*:)|[{}[\](),:=<>])/g;
+  let result = '';
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    result += escapeHtml(text.slice(cursor, match.index));
+    const token = match[0];
+    const className = token.startsWith('"') || token.startsWith("'")
+      ? 'code-string'
+      : (token.startsWith('#') || token.startsWith('//')
+        ? 'code-comment'
+        : (/^(?:true|false|null)$/.test(token)
+          ? 'code-keyword'
+          : (/^-?\d/.test(token)
+            ? 'code-number'
+            : (/^[A-Za-z_]/.test(token) ? 'code-key' : 'code-punctuation'))));
+    result += `<span class="${className}">${escapeHtml(token)}</span>`;
+    cursor = match.index + token.length;
+  }
+  return result + escapeHtml(text.slice(cursor));
+}
+
+function renderCodeBlock(token) {
+  const language = String(token.lang || '').trim().split(/\s+/)[0].toLocaleLowerCase();
+  const colors = new Set([
+    'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink', 'gray',
+  ]);
+  const classes = [];
+  if (language) {
+    classes.push(`language-${language}`);
+  }
+  if (colors.has(language)) {
+    classes.push(`code-color-${language}`);
+  }
+  const className = classes.length ? ` class="${escapeHtml(classes.join(' '))}"` : '';
+  const text = String(token.text || '').replace(/\n$/, '');
+  const content = language === 'code' ? renderGenericCode(text) : escapeHtml(text);
+  return `<pre><code${className}>${content}</code></pre>\n`;
 }
 
 function walkFiles(root, relative = '') {
@@ -140,6 +244,76 @@ function walkFiles(root, relative = '') {
     }
   }
   return files;
+}
+
+function hashValues(values) {
+  const hash = createHash('sha256');
+  for (const value of values) {
+    hash.update(String(value));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function hashFileList(root, relativePaths) {
+  const hash = createHash('sha256');
+  for (const relativePath of [...relativePaths].sort()) {
+    hash.update(relativePath);
+    hash.update('\0');
+    hash.update(fs.readFileSync(path.join(root, relativePath)));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function frameworkSignature() {
+  const files = [
+    ...walkFiles(contentRoot).map((file) => `content/${file}`),
+    ...walkFiles(path.join(frameworkRoot, 'static')).map((file) => `static/${file}`),
+    'scripts/build-site.mjs',
+    'scripts/collect-docs.mjs',
+    'package.json',
+  ];
+  const hash = createHash('sha256');
+  hash.update(`baseUrl:${baseUrl}\0`);
+  for (const relativePath of files.sort()) {
+    hash.update(relativePath);
+    hash.update('\0');
+    hash.update(fs.readFileSync(path.join(frameworkRoot, relativePath)));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+function versionSourceState(version) {
+  const versionDocsRoot = path.join(docsRoot, version.directory);
+  const allFiles = walkFiles(versionDocsRoot);
+  const markdownFiles = allFiles
+    .filter((file) => /\.mdx?$/i.test(file))
+    .sort();
+  const routeData = [];
+  for (const relativePath of markdownFiles) {
+    const source = fs.readFileSync(path.join(versionDocsRoot, relativePath), 'utf8');
+    const { attributes } = parseFrontMatter(source);
+    const languageInfo = languagePathInfo(relativePath);
+    routeData.push([
+      relativePath,
+      languageInfo.language,
+      languageInfo.contentPath,
+      routePathFor(languageInfo.contentPath, attributes),
+    ]);
+  }
+  return {
+    allFiles,
+    sourceHash: hashFileList(versionDocsRoot, allFiles),
+    routeSignature: hashValues(routeData.flat()),
+    versionSignature: hashValues([
+      version.id,
+      version.directory,
+      version.label,
+      version.order,
+    ]),
+  };
 }
 
 function parseFrontMatter(source) {
@@ -164,6 +338,9 @@ function parseFrontMatter(source) {
         || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
+    if (Object.hasOwn(attributes, match[1])) {
+      throw new Error(`Duplicate front matter key: ${match[1]}`);
+    }
     attributes[match[1]] = value;
   }
 
@@ -171,6 +348,387 @@ function parseFrontMatter(source) {
     attributes,
     body: normalized.slice(closingMatch[0].length),
   };
+}
+
+function isTrue(value) {
+  return ['true', 'yes', '1'].includes(String(value).toLocaleLowerCase());
+}
+
+function isFalse(value) {
+  return ['false', 'no', '0'].includes(String(value).toLocaleLowerCase());
+}
+
+function parseComponentAttributes(source) {
+  const attributes = {};
+  for (const line of source.split(/\r?\n/)) {
+    const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim());
+    if (match) {
+      attributes[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+    }
+  }
+  return attributes;
+}
+
+function componentSegments(markdown, allowedTypes) {
+  const segments = [];
+  const pattern = /```([A-Za-z0-9_-]+)[ \t]*\r?\n([\s\S]*?)```/g;
+  let cursor = 0;
+  for (const match of markdown.matchAll(pattern)) {
+    const type = match[1].toLocaleLowerCase();
+    if (!allowedTypes.has(type)) {
+      continue;
+    }
+    if (match.index > cursor) {
+      segments.push({ type: 'markdown', source: markdown.slice(cursor, match.index) });
+    }
+    segments.push({
+      type: 'component',
+      name: type,
+      attributes: parseComponentAttributes(match[2]),
+      source: match[2],
+    });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < markdown.length) {
+    segments.push({ type: 'markdown', source: markdown.slice(cursor) });
+  }
+  return segments;
+}
+
+function isExternalUrl(value) {
+  return /^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(value);
+}
+
+function resolvePageHref(href, language, pages) {
+  if (isExternalUrl(href)) {
+    return href;
+  }
+  const normalized = href.replace(/\.md$/i, '').replace(/^\/+|\/+$/g, '');
+  if (!normalized || normalized === 'home') {
+    return homeUrl(language);
+  }
+  if (normalized === 'docs') {
+    return `${baseUrl}${languagePrefix(language)}docs/`;
+  }
+  const target = pages.find((page) => (
+    page.id === normalized || page.path === normalized
+  ));
+  if (!target) {
+    throw new Error(`Component link points to an unknown page: ${href}`);
+  }
+  return urlForPage(target, language);
+}
+
+function expandComponentText(value, labels, versions) {
+  return String(value || '')
+    .replaceAll('{minecraftVersions}', labels.formatMinecraftVersions(versions.length))
+    .replaceAll('{versions}', labels.formatVersions(versions.length));
+}
+
+function renderButtonComponent(attributes, context, page, style) {
+  const href = attributes.href || attributes.url;
+  if (!href) {
+    throw new Error(`Button component in ${page.sourcePath} has no href.`);
+  }
+  const targetPage = context.pages.find((candidate) => (
+    candidate.id === href || candidate.path === href.replace(/^\/+|\/+$/g, '')
+  ));
+  const resolvedHref = resolvePageHref(href, context.language, context.pages);
+  const text = attributes.text || targetPage?.title || attributes.href || attributes.url;
+  const external = isExternalUrl(resolvedHref)
+    && !resolvedHref.startsWith('/')
+    && !resolvedHref.startsWith('#');
+  const target = attributes.target || (external ? '_blank' : '');
+  const summary = expandComponentText(attributes.summary, context.labels, context.versions);
+  const variant = attributes.variant || 'primary';
+  if (style !== 'header' && variant === 'secondary') {
+    return `<a class="version-row" href="${escapeHtml(resolvedHref)}"${target ? ` target="${escapeHtml(target)}" rel="noreferrer"` : ''}>
+      <strong>${escapeHtml(text)}</strong>
+      <span class="version-row__status">${escapeHtml(attributes.source ? `${attributes.source} ↗` : (summary || '↗'))}</span>
+    </a>`;
+  }
+  const className = style === 'header' ? 'nav-version-link' : 'home-version-button';
+  return `<a class="${className}" href="${escapeHtml(resolvedHref)}"${target ? ` target="${escapeHtml(target)}" rel="noreferrer"` : ''}>
+    <span>${escapeHtml(text)}</span>
+    ${summary ? `<small>${escapeHtml(summary)} →</small>` : ''}
+  </a>`;
+}
+
+function renderVersionsComponent(context) {
+  const { definition, labels, versions, language } = context;
+  const items = versions.map((version, index) => {
+    const hasLanguage = Boolean(version.documentsByLanguage[language]?.length);
+    const targetLanguage = hasLanguage ? language : version.defaultLanguage;
+    const status = index === 0 ? labels.latest : labels.previousVersion;
+    const searchText = `${version.id} ${version.label}`.toLocaleLowerCase(definition.htmlLang);
+    return `
+      <a class="version-row${hasLanguage ? '' : ' is-unavailable'}"
+         href="${urlForVersion(version, targetLanguage)}"
+         data-version-search="${escapeHtml(searchText)}">
+        <span>
+          <strong>${escapeHtml(version.label)}</strong>
+          ${hasLanguage ? '' : `<small>${escapeHtml(labels.noDocsForLanguage)}</small>`}
+        </span>
+        <span class="version-row__status">${escapeHtml(status)}</span>
+      </a>`;
+  }).join('');
+  return `
+    <div class="page-search">
+      <label class="page-search__field">
+        <span class="sr-only">${escapeHtml(labels.versionSearchPlaceholder)}</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+        <input type="search" data-version-search-input placeholder="${escapeHtml(labels.versionSearchPlaceholder)}" autocomplete="off">
+      </label>
+      <span class="page-search__count" data-version-search-count>${escapeHtml(labels.formatVersions(versions.length))}</span>
+      <button class="page-search__clear" type="button" data-version-search-clear hidden>${escapeHtml(labels.clear)}</button>
+    </div>
+    <p class="page-search__empty" data-version-search-empty hidden>${escapeHtml(labels.noVersionResults)}</p>
+    <div class="version-list">${items}</div>`;
+}
+
+function renderPageMarkdown(page, context, markedApi) {
+  const segments = componentSegments(page.markdown, new Set(['button', 'versions']));
+  let html = '';
+  const buttons = [];
+  const flushButtons = () => {
+    if (buttons.length > 0) {
+      html += `<div class="home-actions">${buttons.join('')}</div>`;
+      buttons.length = 0;
+    }
+  };
+  for (const segment of segments) {
+    if (segment.type === 'markdown') {
+      if (!segment.source.trim()) {
+        continue;
+      }
+      flushButtons();
+      html += renderContentMarkdown(segment.source, context.pages, markedApi);
+    } else if (segment.name === 'button') {
+      buttons.push(renderButtonComponent(segment.attributes, context, page, 'page'));
+    } else if (segment.name === 'versions') {
+      flushButtons();
+      html += renderVersionsComponent(context);
+    }
+  }
+  flushButtons();
+  return html;
+}
+
+function renderHeaderChrome(header, context) {
+  const allowed = new Set([
+    'brand', 'button', 'language', 'menu', 'theme', 'github', 'style',
+  ]);
+  const components = componentSegments(header.components, allowed)
+    .filter((component) => component.type === 'component');
+  let brandHtml = '';
+  const navHtml = [];
+  const toolHtml = [];
+  const footerHtml = [];
+  const styleHtml = [];
+
+  for (const component of components) {
+    const attributes = component.attributes;
+    if (component.name === 'brand') {
+      const configuredLogo = attributes.logo || header.logo || 'img/icon.png';
+      const logo = isExternalUrl(configuredLogo)
+        ? configuredLogo
+        : `${context.baseUrl}${configuredLogo.replace(/^\/+/, '')}`;
+      const brandText = attributes.text || header.name;
+      brandHtml = `<a class="brand" href="${context.urls.homeUrl(context.language)}" aria-label="${escapeHtml(brandText)}">
+        <img src="${escapeHtml(logo)}" alt="" width="32" height="32">
+        <span>${escapeHtml(brandText)}</span>
+      </a>`;
+    } else if (component.name === 'button') {
+      const button = renderButtonComponent(
+        attributes,
+        context,
+        { sourcePath: 'header Markdown' },
+        'header',
+      );
+      navHtml.push(button);
+      if (isTrue(attributes.footer)) {
+        const href = attributes.href || attributes.url;
+        const targetPage = context.pages.find((page) => (
+          page.id === href || page.path === href?.replace(/^\/+|\/+$/g, '')
+        ));
+        footerHtml.push(
+          `<a href="${escapeHtml(resolvePageHref(href, context.language, context.pages))}">`
+          + `${escapeHtml(attributes.text || targetPage?.title || href)}</a>`,
+        );
+      }
+    } else if (component.name === 'language') {
+      toolHtml.push(`
+        <label class="control-select language-picker">
+          <span class="sr-only">${escapeHtml(context.labels.languageLabel)}</span>
+          <select data-language-picker>${context.languageOptionsHtml}</select>
+        </label>`);
+    } else if (component.name === 'menu') {
+      toolHtml.push(`
+        <button class="icon-button" type="button" data-menu-toggle aria-expanded="false" aria-controls="docs-sidebar">
+          <span class="sr-only">${escapeHtml(context.labels.contents)}</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>`);
+    } else if (component.name === 'theme') {
+      toolHtml.push(`
+        <button class="icon-button" type="button" data-theme-toggle data-label-to-light="${escapeHtml(context.labels.themeToLight)}" data-label-to-dark="${escapeHtml(context.labels.themeToDark)}">
+          <span class="sr-only">${escapeHtml(context.labels.themeToLight)}</span>
+          <svg class="theme-icon theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+          <svg class="theme-icon theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/></svg>
+        </button>`);
+    } else if (component.name === 'github') {
+      const url = attributes.url || header.githubUrl;
+      if (url) {
+        toolHtml.push(`
+          <a class="icon-button github-button" href="${escapeHtml(url)}" target="_blank" rel="noreferrer" aria-label="GitHub">
+            <svg class="github-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.19 1.78 1.19 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.73-1.55-2.57-.29-5.27-1.28-5.27-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.71 5.39-5.29 5.68.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+          </a>`);
+      }
+    } else if (component.name === 'style') {
+      styleHtml.push(component.source);
+    }
+  }
+
+  return {
+    brandHtml,
+    navHtml: navHtml.join(''),
+    toolsHtml: toolHtml.join(''),
+    footerHtml: footerHtml.join(''),
+    styleHtml: styleHtml.join('\n').replace(/<\/style/gi, '<\\/style'),
+  };
+}
+
+function loadContent() {
+  const files = walkFiles(contentRoot)
+    .filter((relativePath) => relativePath.endsWith('.md'))
+    .map((relativePath) => {
+      const sourcePath = path.join(contentRoot, relativePath);
+      const source = fs.readFileSync(sourcePath, 'utf8');
+      const { attributes, body } = parseFrontMatter(source);
+      return { relativePath, sourcePath, attributes, body };
+    })
+    .filter((file) => file.attributes.kind !== 'header')
+    .filter((file) => !isFalse(file.attributes.published));
+
+  const pagesByLanguage = Object.fromEntries(
+    languageDefinitions.map((definition) => [definition.id, []]),
+  );
+  for (const file of files) {
+    const language = file.attributes.language;
+    if (!pagesByLanguage[language]) {
+      throw new Error(
+        `Page ${file.relativePath} uses unknown language "${language || ''}".`,
+      );
+    }
+    const id = path.posix.basename(file.relativePath, '.md');
+    const configuredPath = file.attributes.path ?? file.attributes.slug;
+    const pagePath = safeRoutePath(
+      configuredPath === undefined
+        ? (id === 'home' ? '' : id)
+        : configuredPath,
+    );
+    if (pagePath === 'docs' || pagePath.startsWith('docs/')) {
+      throw new Error(`Page ${file.relativePath} uses the reserved docs route.`);
+    }
+    pagesByLanguage[language].push({
+      id,
+      language,
+      sourcePath: file.sourcePath,
+      path: pagePath,
+      title: documentTitle(file.attributes, file.body, file.relativePath),
+      markdown: file.body,
+    });
+  }
+
+  for (const pages of Object.values(pagesByLanguage)) {
+    pages.sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  const defaultPages = pagesByLanguage[defaultLanguage];
+  if (!defaultPages.some((page) => page.path === '')) {
+    throw new Error(`The default language "${defaultLanguage}" needs a home page.`);
+  }
+
+  contentPages = {};
+  for (const definition of languageDefinitions) {
+    const inheritedPages = definition.id === defaultLanguage || !definition.inheritPages
+      ? []
+      : defaultPages.map((page) => ({ ...page, language: definition.id }));
+    const overrides = new Map(
+      pagesByLanguage[definition.id].map((page) => [page.id, page]),
+    );
+    const pages = inheritedPages
+      .map((page) => overrides.get(page.id) || page)
+      .concat(
+        pagesByLanguage[definition.id].filter((page) => (
+          !inheritedPages.some((inherited) => inherited.id === page.id)
+        )),
+      )
+      .sort((left, right) => left.id.localeCompare(right.id));
+
+    if (!pages.some((page) => page.path === '')) {
+      throw new Error(`The language "${definition.id}" needs a home page.`);
+    }
+    const seenIds = new Set();
+    const seenPaths = new Set();
+    for (const page of pages) {
+      if (seenIds.has(page.id)) {
+        throw new Error(`Duplicate page id "${page.id}" in language "${definition.id}".`);
+      }
+      if (seenPaths.has(page.path)) {
+        throw new Error(`Duplicate page path "${page.path}" in language "${definition.id}".`);
+      }
+      seenIds.add(page.id);
+      seenPaths.add(page.path);
+    }
+    contentPages[definition.id] = pages;
+  }
+}
+
+function renderContentMarkdown(markdown, pages, markedApi) {
+  const { Marked, Renderer } = markedApi;
+  const headingIds = new Map();
+  const marked = new Marked({ gfm: true, breaks: false, async: false });
+  const renderer = new Renderer();
+  renderer.html = function renderRawHtml(token) {
+    return escapeHtml(token.text);
+  };
+  renderer.code = renderCodeBlock;
+  renderer.heading = function renderHeading(token) {
+    const innerHtml = this.parser.parseInline(token.tokens);
+    return `<h${token.depth} id="${escapeHtml(token.headingId)}">${innerHtml}</h${token.depth}>`;
+  };
+  marked.use({
+    renderer,
+    walkTokens(token) {
+      if (token.type === 'heading') {
+        const base = slugify(token.text);
+        const count = headingIds.get(base) || 0;
+        headingIds.set(base, count + 1);
+        token.headingId = count === 0 ? base : `${base}-${count}`;
+      }
+      if (token.type !== 'link' || !token.href) {
+        return;
+      }
+      const { pathname, suffix } = splitHref(token.href);
+      if (!pathname || isExternalHref(pathname)) {
+        return;
+      }
+      let normalized;
+      try {
+        normalized = decodeURIComponent(pathname);
+      } catch {
+        normalized = pathname;
+      }
+      normalized = normalized.replace(/^\/+|\/+$/g, '');
+      const target = pages.find((page) => (
+        page.id === normalized || page.path === normalized
+      ));
+      if (target) {
+        token.href = `${urlForPage(target)}${suffix}`;
+      }
+    },
+  });
+  return marked.parse(markdown);
 }
 
 function headingText(markdown) {
@@ -182,20 +740,9 @@ function headingText(markdown) {
     .trim();
 }
 
-function searchableText(markdown) {
-  return markdown
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/[>*_~`|]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function slugify(value) {
   return headingText(value)
-    .toLocaleLowerCase('zh-CN')
+    .toLocaleLowerCase()
     .replace(/[^\p{Letter}\p{Number}_-]+/gu, '-')
     .replace(/^-+|-+$/g, '') || 'section';
 }
@@ -209,7 +756,7 @@ function documentTitle(attributes, markdown, relativePath) {
     return headingText(heading[1]);
   }
   const basename = path.posix.basename(relativePath, path.posix.extname(relativePath));
-  return basename === 'index' ? '文档' : basename;
+  return basename === 'index' ? (ui[defaultLanguage]?.docs || 'Documentation') : basename;
 }
 
 function sidebarPosition(attributes) {
@@ -217,15 +764,25 @@ function sidebarPosition(attributes) {
   return Number.isFinite(value) ? value : 1000;
 }
 
+function safeRoutePath(value) {
+  const normalized = path.posix.normalize(value.replace(/^\/+|\/+$/g, ''));
+  if (normalized === '..'
+      || normalized.startsWith('../')
+      || path.posix.isAbsolute(normalized)) {
+    throw new Error(`Documentation route escapes the output directory: ${value}`);
+  }
+  return normalized === '.' ? '' : normalized;
+}
+
 function routePathFor(relativePath, attributes) {
   if (attributes.slug) {
-    return attributes.slug.replace(/^\/+|\/+$/g, '');
+    return safeRoutePath(attributes.slug);
   }
   const withoutExtension = relativePath.replace(/\.mdx?$/i, '');
   if (path.posix.basename(withoutExtension) === 'index') {
-    return path.posix.dirname(withoutExtension) === '.' ? '' : path.posix.dirname(withoutExtension);
+    return safeRoutePath(path.posix.dirname(withoutExtension));
   }
-  return withoutExtension;
+  return safeRoutePath(withoutExtension);
 }
 
 function languagePathInfo(relativePath) {
@@ -238,7 +795,7 @@ function languagePathInfo(relativePath) {
     };
   }
   return {
-    language: 'zh',
+    language: defaultLanguage,
     contentPath: relativePath,
   };
 }
@@ -255,11 +812,15 @@ function outputFileForDoc(doc) {
 }
 
 function urlForDoc(doc) {
-  const route = doc.routePath ? `${encodePath(doc.routePath)}/` : '';
-  return `${baseUrl}${languagePrefix(doc.language)}docs/${encodeURIComponent(doc.version.directory)}/${route}`;
+  return urlForDocWithDirectory(doc, encodeURIComponent(doc.version.directory));
 }
 
-function urlForVersion(version, language = 'zh') {
+function urlForDocWithDirectory(doc, directory) {
+  const route = doc.routePath ? `${encodePath(doc.routePath)}/` : '';
+  return `${baseUrl}${languagePrefix(doc.language)}docs/${directory}/${route}`;
+}
+
+function urlForVersion(version, language = defaultLanguage) {
   const availableLanguage = version.documentsByLanguage?.[language]?.length
     ? language
     : version.defaultLanguage;
@@ -283,7 +844,7 @@ function isExternalHref(href) {
 
 function renderPagination(doc, labels) {
   const documents = doc.version.documentsByLanguage[doc.language];
-  const index = documents.indexOf(doc);
+  const index = documents.findIndex((candidate) => candidate.contentPath === doc.contentPath);
   const previous = index > 0 ? documents[index - 1] : null;
   const next = index >= 0 && index + 1 < documents.length
     ? documents[index + 1]
@@ -293,7 +854,7 @@ function renderPagination(doc, labels) {
   }
 
   return `
-    <nav class="pagination" aria-label="文档翻页">
+    <nav class="pagination" aria-label="${escapeHtml(labels.pagination)}">
       ${previous ? `
         <a class="pagination__link pagination__link--previous" href="${urlForDoc(previous)}">
           <span class="pagination__direction">${escapeHtml(labels.previous)}</span>
@@ -321,6 +882,58 @@ function renderSidebar(version, currentDoc, labels) {
     </aside>`;
 }
 
+function buildOutlineTree(headings) {
+  const roots = [];
+  const stack = [];
+  for (const heading of headings) {
+    const item = { ...heading, children: [] };
+    while (stack.length > 0 && stack.at(-1).depth >= item.depth) {
+      stack.pop();
+    }
+    if (stack.length > 0) {
+      stack.at(-1).children.push(item);
+    } else {
+      roots.push(item);
+    }
+    stack.push(item);
+  }
+  return roots;
+}
+
+function countOutlineItems(items) {
+  return items.reduce((count, item) => (
+    count + 1 + countOutlineItems(item.children)
+  ), 0);
+}
+
+function renderOutlineList(items) {
+  return `
+    <ul class="page-outline__list">
+      ${items.map((item) => `
+        <li class="page-outline__item">
+          <a class="page-outline__link page-outline__link--depth-${item.depth}"
+             href="#${encodeURIComponent(item.id)}"
+             data-outline-target="${escapeHtml(item.id)}">
+            ${escapeHtml(item.text)}
+          </a>
+          ${item.children.length > 0 ? renderOutlineList(item.children) : ''}
+        </li>`).join('')}
+    </ul>`;
+}
+
+function renderPageOutline(doc, labels) {
+  if (!doc.outline || countOutlineItems(doc.outline) < 2) {
+    return '';
+  }
+  return `
+    <aside class="page-outline" data-page-outline>
+      <p class="page-outline__title">${escapeHtml(labels.onThisPage)}</p>
+      <nav class="page-outline__links" aria-label="${escapeHtml(labels.onThisPage)}">
+        ${renderOutlineList(doc.outline)}
+      </nav>
+    </aside>`;
+}
+
 function renderLanguageOptions(languageUrls, language) {
   return languageDefinitions
     .filter((definition) => languageUrls[definition.id])
@@ -330,82 +943,102 @@ function renderLanguageOptions(languageUrls, language) {
       </option>`).join('');
 }
 
-function renderShell({
+function localizedPages(language) {
+  return contentPages[language].map((page) => ({
+    id: page.id,
+    path: page.path,
+    title: page.title,
+    url: urlForPage(page),
+  }));
+}
+
+function createPageContext(versions, language, pageId = '', currentDoc = null) {
+  const languageUrls = languageUrlsFor(versions, language, pageId, currentDoc);
+  return {
+    versions,
+    pages: localizedPages(language),
+    header: siteHeaders[language],
+    language,
+    labels: ui[language],
+    definition: languageDefinition(language),
+    baseUrl,
+    languageUrls,
+    languageOptionsHtml: renderLanguageOptions(languageUrls, language),
+    urls: {
+      homeUrl,
+      pageUrl,
+      urlForDoc,
+      urlForVersion,
+    },
+  };
+}
+
+function renderLayout({
   title,
-  description = '面向技术向 Minecraft 玩家的 Carpet 扩展',
+  description,
   body,
+  versions,
+  language,
+  labels,
+  definition,
+  header,
+  pages,
+  baseUrl: currentBaseUrl,
+  urls,
+  languageOptionsHtml,
   docsMode = false,
-  language = 'zh',
-  languageUrls = {},
 }) {
-  const labels = ui[language];
-  const definition = languageDefinition(language);
-  const pageTitle = title === 'CarpetPlus' ? title : `${title} | CarpetPlus`;
+  const pageTitle = title === header.name ? title : `${title} | ${header.name}`;
+  const currentYear = new Date().getFullYear();
+  const configuredLogo = header.logo || 'img/icon.png';
+  const logoSrc = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(configuredLogo)
+    ? configuredLogo
+    : `${currentBaseUrl}${configuredLogo.replace(/^\/+/, '')}`;
+  const chrome = renderHeaderChrome(header, {
+    title,
+    description,
+    body,
+    versions,
+    language,
+    labels,
+    definition,
+    header,
+    pages,
+    baseUrl: currentBaseUrl,
+    urls,
+    languageOptionsHtml,
+    docsMode,
+  });
 
   return `<!doctype html>
-<html lang="${definition.htmlLang}" data-theme="dark">
+<html lang="${escapeHtml(definition.htmlLang)}" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="${escapeHtml(description)}">
-  <meta name="docs-search-index" content="${baseUrl}assets/search-index.json">
-  <meta name="docs-search-language" content="${language}">
+  <meta name="description" content="${escapeHtml(description || header.description || labels.defaultDescription)}">
   <title>${escapeHtml(pageTitle)}</title>
-  <link rel="icon" href="${baseUrl}img/icon.png">
-  <link rel="stylesheet" href="${baseUrl}assets/site.css">
+  <link rel="icon" href="${escapeHtml(logoSrc)}">
+  <link rel="stylesheet" href="${currentBaseUrl}assets/site.css">
+  ${chrome.styleHtml ? `<style>${chrome.styleHtml}</style>` : ''}
   <script>
     try {
-      const saved = localStorage.getItem('carpetplus-theme');
+      const saved = localStorage.getItem('documentation-theme');
       if (saved === 'light' || saved === 'dark') {
         document.documentElement.dataset.theme = saved;
       }
     } catch {}
   </script>
-  <script src="${baseUrl}assets/site.js" defer></script>
+  <script src="${currentBaseUrl}assets/site.js" defer></script>
 </head>
 <body class="${docsMode ? 'docs-page' : 'home-page'}"
       data-rule-count-label="${escapeHtml(labels.ruleCount)}"
       data-command-count-label="${escapeHtml(labels.commandCount)}">
-  <a class="skip-link" href="#main-content">${language === 'en' ? 'Skip to content' : '跳到正文'}</a>
+  <a class="skip-link" href="#main-content">${escapeHtml(labels.skipToContent)}</a>
   <header class="navbar">
     <div class="navbar__inner">
-      <a class="brand" href="${homeUrl(language)}" aria-label="CarpetPlus">
-        <img src="${baseUrl}img/icon.png" alt="" width="32" height="32">
-        <span>CarpetPlus</span>
-      </a>
-      <a class="nav-version-link" href="${versionsUrl(language)}">${escapeHtml(labels.versions)}</a>
-      <a class="nav-version-link" href="${downloadsUrl(language)}">${escapeHtml(labels.downloads)}</a>
-      <div class="global-search"
-           data-global-search
-           data-searching="${escapeHtml(labels.searching)}"
-           data-no-results="${escapeHtml(labels.noSearchResults)}"
-           data-search-failed="${escapeHtml(labels.searchFailed)}">
-        <label class="global-search__field">
-          <span class="sr-only">${escapeHtml(labels.searchPlaceholder)}</span>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
-          <input type="search" data-global-search-input placeholder="${escapeHtml(labels.searchPlaceholder)}" autocomplete="off" aria-controls="global-search-results">
-          <kbd>/</kbd>
-        </label>
-        <div class="global-search__results" id="global-search-results" data-global-search-results hidden></div>
-      </div>
-      <div class="navbar__tools">
-        <label class="control-select language-picker">
-          <span class="sr-only">${escapeHtml(labels.language)}</span>
-          <select data-language-picker>${renderLanguageOptions(languageUrls, language)}</select>
-        </label>
-        <button class="icon-button" type="button" data-menu-toggle aria-expanded="false" aria-controls="docs-sidebar">
-          <span class="sr-only">${escapeHtml(labels.contents)}</span>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-        <button class="icon-button" type="button" data-theme-toggle data-label-to-light="${escapeHtml(labels.themeToLight)}" data-label-to-dark="${escapeHtml(labels.themeToDark)}">
-          <span class="sr-only">${escapeHtml(labels.themeToLight)}</span>
-          <svg class="theme-icon theme-icon--sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
-          <svg class="theme-icon theme-icon--moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/></svg>
-        </button>
-        <a class="icon-button github-button" href="${githubUrl}" target="_blank" rel="noreferrer" aria-label="GitHub">
-          <svg class="github-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.19 1.78 1.19 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.73-1.55-2.57-.29-5.27-1.28-5.27-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.71 5.39-5.29 5.68.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
-        </a>
-      </div>
+      ${chrome.brandHtml}
+      <nav class="nav-links" aria-label="${escapeHtml(labels.docs)}">${chrome.navHtml}</nav>
+      <div class="navbar__tools">${chrome.toolsHtml}</div>
     </div>
   </header>
   <main id="main-content"${docsMode ? ' class="docs-main"' : ''}>
@@ -413,12 +1046,12 @@ function renderShell({
   </main>
   <footer class="site-footer">
     <div class="site-footer__inner">
-      <span>Copyright © ${currentYear} ohhapple</span>
-      <nav class="site-footer__links" aria-label="Footer">
-        <a href="${downloadsUrl(language)}">${escapeHtml(labels.downloads)}</a>
-        <a href="https://github.com/ohhapple" target="_blank" rel="noreferrer">${escapeHtml(labels.author)}</a>
-        <a href="${githubUrl}/issues" target="_blank" rel="noreferrer">${escapeHtml(labels.issues)}</a>
-        <a href="${githubUrl}" target="_blank" rel="noreferrer">GitHub</a>
+      <span>Copyright © ${currentYear} ${escapeHtml(header.author || header.name)}</span>
+      <nav class="site-footer__links" aria-label="${escapeHtml(labels.footer)}">
+        ${chrome.footerHtml}
+        ${header.authorUrl ? `<a href="${escapeHtml(header.authorUrl)}" target="_blank" rel="noreferrer">${escapeHtml(labels.authorLabel)}</a>` : ''}
+        ${header.issuesUrl ? `<a href="${escapeHtml(header.issuesUrl)}" target="_blank" rel="noreferrer">${escapeHtml(labels.issuesLabel)}</a>` : ''}
+        ${header.githubUrl ? `<a href="${escapeHtml(header.githubUrl)}" target="_blank" rel="noreferrer">GitHub</a>` : ''}
       </nav>
     </div>
   </footer>
@@ -426,68 +1059,164 @@ function renderShell({
 </html>`;
 }
 
-async function loadMarked() {
-  const expectedVersion = JSON.parse(
-    fs.readFileSync(path.join(frameworkRoot, 'package.json'), 'utf8'),
-  ).dependencies.marked;
-  let packageJsonPath;
-  let api;
-
-  try {
-    api = await import('marked');
-    const require = createRequire(import.meta.url);
-    packageJsonPath = require.resolve('marked/package.json');
-  } catch {}
-
-  const candidates = [
-    process.env.CODEX_MARKED_PATH,
-    path.resolve(path.dirname(process.execPath), '..', 'node_modules', 'marked', 'lib', 'marked.esm.js'),
-    path.join(frameworkRoot, 'node_modules', 'marked', 'lib', 'marked.esm.js'),
-  ].filter(Boolean);
-
-  if (!api) {
-    for (const candidate of candidates) {
-      if (fs.existsSync(candidate)) {
-        api = await import(pathToFileURL(candidate).href);
-        packageJsonPath = path.resolve(candidate, '..', '..', 'package.json');
-        break;
-      }
-    }
-  }
-
-  if (!api || !packageJsonPath || !fs.existsSync(packageJsonPath)) {
-    throw new Error(
-      'The Markdown renderer is unavailable. Run "npm install" in the website framework, '
-      + 'or launch the preview with Codex installed so its bundled Node.js can be used.',
-    );
-  }
-
-  const actualVersion = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')).version;
-  if (actualVersion !== expectedVersion) {
-    throw new Error(
-      `Markdown renderer version mismatch: expected ${expectedVersion}, found ${actualVersion}. `
-      + 'Run "npm install" in the website framework to use the pinned production version.',
-    );
-  }
-
-  return api;
+function renderMarkdownPage(page, context, markedApi) {
+  return renderLayout({
+    ...context,
+    title: page.title,
+    description: `${page.title} · ${context.header.name}`,
+    body: `
+      <div class="versions-page container">
+        <article class="doc-content" data-content-page>${renderPageMarkdown(page, context, markedApi)}</article>
+      </div>`,
+  });
 }
 
-function collectDocuments(versions, markedApi) {
+function renderDocumentPage(doc, context, sidebarHtml, outlineHtml, paginationHtml, search) {
+  const contentHtml = doc.html.replaceAll(
+    VERSION_DIRECTORY_TOKEN,
+    encodeURIComponent(doc.version.directory),
+  );
+  return renderLayout({
+    ...context,
+    title: doc.title,
+    description: `${doc.version.label} · ${doc.title} · ${context.header.name}`,
+    docsMode: true,
+    body: `
+      <div class="docs-layout container${outlineHtml ? ' docs-layout--with-outline' : ''}">
+        ${sidebarHtml}
+        <article class="doc-article"${search.searchMode ? ` data-page-search="${search.searchMode}"` : ''}>
+          ${search.searchControlsHtml}
+          <div class="doc-content" data-doc-content>${contentHtml}</div>
+          ${paginationHtml}
+        </article>
+        ${outlineHtml}
+        <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
+      </div>`,
+  });
+}
+
+function renderNotFoundPage(context, latestUrl) {
+  return renderLayout({
+    ...context,
+    title: context.labels.notFound,
+    body: `
+      <section class="not-found container">
+        <p class="eyebrow">404</p>
+        <h1>${escapeHtml(context.labels.notFound)}</h1>
+        <p>${escapeHtml(context.labels.notFoundBody)}</p>
+        <div class="hero__actions">
+          <a class="button button--primary" href="${latestUrl}">${escapeHtml(context.labels.latestDocs)}</a>
+          <a class="button button--secondary" href="${context.urls.homeUrl(context.language)}">${escapeHtml(context.labels.home)}</a>
+        </div>
+      </section>`,
+  });
+}
+
+function renderDocumentSearchControls(doc, labels) {
+  const searchMode = doc.isRulesPage ? 'rules' : (doc.isCommandsPage ? 'commands' : '');
+  if (!searchMode) {
+    return { searchMode: '', searchControlsHtml: '' };
+  }
+
+  const placeholder = searchMode === 'rules'
+    ? labels.ruleSearchPlaceholder
+    : labels.commandSearchPlaceholder;
+  const empty = searchMode === 'rules'
+    ? labels.noRuleResults
+    : labels.noCommandResults;
+
+  return {
+    searchMode,
+    searchControlsHtml: `
+      <div class="page-search">
+        <label class="page-search__field">
+          <span class="sr-only">${escapeHtml(placeholder)}</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <input type="search" data-page-search-input placeholder="${escapeHtml(placeholder)}" autocomplete="off">
+        </label>
+        <span class="page-search__count" data-page-search-count></span>
+        <button class="page-search__clear" type="button" data-page-search-clear hidden>${escapeHtml(labels.clear)}</button>
+      </div>
+      <p class="page-search__empty" data-page-search-empty hidden>${escapeHtml(empty)}</p>`,
+  };
+}
+
+async function loadMarked() {
+  try {
+    return await import('marked');
+  } catch (error) {
+    throw new Error(
+      'The Markdown renderer is unavailable. Run "npm install" in the website framework.',
+      { cause: error },
+    );
+  }
+}
+
+function applyVersionDocuments(version, documents, allFiles) {
+  version.allDocuments = documents;
+  version.documentsByLanguage = {};
+  for (const definition of languageDefinitions) {
+    const languageDocuments = documents
+      .filter((doc) => doc.language === definition.id)
+      .sort((left, right) => (
+        left.sidebarPosition - right.sidebarPosition
+        || left.title.localeCompare(right.title, definition.htmlLang)
+      ));
+    if (languageDocuments.length > 0) {
+      version.documentsByLanguage[definition.id] = languageDocuments;
+    }
+  }
+  version.defaultLanguage = version.documentsByLanguage[defaultLanguage]
+    ? defaultLanguage
+    : Object.keys(version.documentsByLanguage)[0];
+  version.documentByLanguagePath = new Map(
+    Object.entries(version.documentsByLanguage).map(([language, languageDocuments]) => [
+      language,
+      new Map(languageDocuments.map((doc) => [doc.contentPath, doc])),
+    ]),
+  );
+  version.allFiles = allFiles;
+}
+
+function collectDocuments(versions, markedApi, buildVersionIds, cachedState, versionStates) {
   const { Marked, Renderer } = markedApi;
+  const versionsToBuild = new Set(buildVersionIds);
+  const contentCache = new Map();
+  let reusedDocumentCount = 0;
+  let renderedDocumentCount = 0;
+  for (const [contentKey, content] of Object.entries(cachedState?.content || {})) {
+    contentCache.set(contentKey, content);
+  }
 
   for (const version of versions) {
+    const sourceState = versionStates[version.id];
     const versionDocsRoot = path.join(docsRoot, version.directory);
+    if (!versionsToBuild.has(version.id)) {
+      const cachedDocuments = cachedState?.versions?.[version.id]?.documents;
+      if (!Array.isArray(cachedDocuments)) {
+        throw new Error(`Missing cached documents for unchanged version ${version.id}.`);
+      }
+      applyVersionDocuments(
+        version,
+        cachedDocuments.map((doc) => ({
+          ...doc,
+          html: contentCache.get(doc.contentKey)?.contentHtml,
+          outline: contentCache.get(doc.contentKey)?.outline || [],
+          version,
+          sourcePath: path.join(versionDocsRoot, doc.relativePath),
+        })),
+        sourceState.allFiles,
+      );
+      continue;
+    }
+
     if (!fs.existsSync(versionDocsRoot)) {
       throw new Error(`Missing collected documentation directory: ${versionDocsRoot}`);
     }
-
-    const allFiles = walkFiles(versionDocsRoot);
-    const markdownFiles = allFiles.filter((file) => /\.mdx?$/i.test(file));
+    const markdownFiles = sourceState.allFiles.filter((file) => /\.mdx?$/i.test(file));
     if (markdownFiles.length === 0) {
       throw new Error(`No Markdown documents found for ${version.id}.`);
     }
-
     const documents = markdownFiles.map((relativePath) => {
       const source = fs.readFileSync(path.join(versionDocsRoot, relativePath), 'utf8');
       const { attributes, body } = parseFrontMatter(source);
@@ -500,7 +1229,15 @@ function collectDocuments(versions, markedApi) {
         sourcePath: path.join(versionDocsRoot, relativePath),
         attributes,
         markdown: body,
-        searchText: searchableText(body),
+        contentKey: hashValues([
+          body,
+          languageInfo.language,
+          languageInfo.contentPath,
+          routePathFor(languageInfo.contentPath, attributes),
+          attributes.outline || '',
+          versionStates[version.id].routeSignature,
+          baseUrl,
+        ]),
         title: documentTitle(attributes, body, languageInfo.contentPath),
         sidebarPosition: sidebarPosition(attributes),
         routePath: routePathFor(languageInfo.contentPath, attributes),
@@ -508,37 +1245,29 @@ function collectDocuments(versions, markedApi) {
         isCommandsPage: path.posix.basename(languageInfo.contentPath).toLocaleLowerCase('en') === 'commands.md',
       };
     });
-
-    version.allDocuments = documents;
-    version.documentsByLanguage = {};
-    for (const definition of languageDefinitions) {
-      const languageDocuments = documents
-        .filter((doc) => doc.language === definition.id)
-        .sort((left, right) => (
-          left.sidebarPosition - right.sidebarPosition
-          || left.title.localeCompare(right.title, definition.htmlLang)
-        ));
-      if (languageDocuments.length > 0) {
-        version.documentsByLanguage[definition.id] = languageDocuments;
-      }
-    }
-    version.defaultLanguage = version.documentsByLanguage.zh
-      ? 'zh'
-      : Object.keys(version.documentsByLanguage)[0];
-    version.documentByLanguagePath = new Map(
-      Object.entries(version.documentsByLanguage).map(([language, languageDocuments]) => [
-        language,
-        new Map(languageDocuments.map((doc) => [doc.contentPath, doc])),
-      ]),
-    );
-    version.allFiles = allFiles;
+    applyVersionDocuments(version, documents, sourceState.allFiles);
   }
 
   for (const version of versions) {
+    if (!versionsToBuild.has(version.id)) {
+      continue;
+    }
     for (const doc of version.allDocuments) {
+      const cachedContent = contentCache.get(doc.contentKey);
+      if (cachedContent) {
+        doc.html = cachedContent.contentHtml;
+        doc.outline = cachedContent.outline || [];
+        reusedDocumentCount += 1;
+        continue;
+      }
       const headingIds = new Map();
+      const outline = [];
       const marked = new Marked({ gfm: true, breaks: false, async: false });
       const renderer = new Renderer();
+      renderer.html = function renderRawHtml(token) {
+        return escapeHtml(token.text);
+      };
+      renderer.code = renderCodeBlock;
       renderer.heading = function renderHeading(token) {
         const innerHtml = this.parser.parseInline(token.tokens);
         return `<h${token.depth} id="${escapeHtml(token.headingId)}">${innerHtml}</h${token.depth}>`;
@@ -551,6 +1280,13 @@ function collectDocuments(versions, markedApi) {
             const count = headingIds.get(base) || 0;
             headingIds.set(base, count + 1);
             token.headingId = count === 0 ? base : `${base}-${count}`;
+            if (token.depth >= 1 && token.depth <= 6) {
+              outline.push({
+                depth: token.depth,
+                id: token.headingId,
+                text: headingText(token.text),
+              });
+            }
           }
 
           if ((token.type === 'link' || token.type === 'image') && token.href) {
@@ -570,25 +1306,48 @@ function collectDocuments(versions, markedApi) {
             );
             const targetDoc = version.documentByLanguagePath.get(doc.language)?.get(sourceTarget);
             if (token.type === 'link' && targetDoc) {
-              token.href = `${urlForDoc(targetDoc)}${suffix}`;
+              token.href = `${urlForDocWithDirectory(targetDoc, VERSION_DIRECTORY_TOKEN)}${suffix}`;
               return;
             }
 
-            const assetTarget = doc.language === 'zh'
+            const assetTarget = languageDefinition(doc.language).defaultLanguage
               ? sourceTarget
               : `${doc.language}/${sourceTarget}`;
             if (!sourceTarget.startsWith('../')
                 && sourceTarget !== '..'
                 && fs.existsSync(path.join(docsRoot, version.directory, assetTarget))) {
-              token.href = `${baseUrl}assets/docs/${encodeURIComponent(version.directory)}/`
+              token.href = `${baseUrl}assets/docs/${VERSION_DIRECTORY_TOKEN}/`
                 + `${encodePath(assetTarget)}${suffix}`;
             }
           }
         },
       });
       doc.html = marked.parse(doc.markdown);
+      doc.outline = isFalse(doc.attributes.outline) ? [] : buildOutlineTree(outline);
+      contentCache.set(doc.contentKey, {
+        contentHtml: doc.html,
+        outline: doc.outline,
+      });
+      renderedDocumentCount += 1;
     }
   }
+  return { renderedDocumentCount, reusedDocumentCount };
+}
+
+function serializeCachedDocument(doc) {
+  const {
+    version,
+    sourcePath,
+    markdown,
+    html,
+    outline,
+    ...cached
+  } = doc;
+  return {
+    ...cached,
+    contentHtml: html,
+    outline,
+  };
 }
 
 function writeFile(relativePath, content) {
@@ -603,13 +1362,64 @@ function copyFile(source, relativeTarget) {
   fs.copyFileSync(source, target);
 }
 
-function availableSiteLanguages(versions) {
-  return languageDefinitions.filter((definition) => (
-    versions.some((version) => version.documentsByLanguage[definition.id]?.length)
-  ));
+function readBuildCache() {
+  if (!fs.existsSync(cacheStateFile)) {
+    return null;
+  }
+  try {
+    const state = JSON.parse(fs.readFileSync(cacheStateFile, 'utf8'));
+    return state.schema === BUILD_CACHE_SCHEMA ? state : null;
+  } catch {
+    return null;
+  }
 }
 
-function languageUrlsFor(versions, language, page = 'home', currentDoc = null) {
+function removeVersionOutput(version) {
+  fs.rmSync(path.join(distRoot, 'docs', version.directory), {
+    recursive: true,
+    force: true,
+  });
+  fs.rmSync(path.join(distRoot, 'assets', 'docs', version.directory), {
+    recursive: true,
+    force: true,
+  });
+  for (const definition of languageDefinitions) {
+    if (!definition.defaultLanguage) {
+      fs.rmSync(path.join(distRoot, definition.id, 'docs', version.directory), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+}
+
+function saveBuildCache(state) {
+  const sharedContent = {};
+  for (const version of Object.values(state.versions)) {
+    version.documents = version.documents.map((doc) => {
+      const { contentHtml, outline, ...metadata } = doc;
+      if (doc.contentKey && contentHtml !== undefined) {
+        sharedContent[doc.contentKey] ||= { contentHtml, outline };
+      }
+      return metadata;
+    });
+  }
+  state.content = sharedContent;
+
+  fs.rmSync(pendingCacheRoot, { recursive: true, force: true });
+  fs.mkdirSync(pendingCacheRoot, { recursive: true });
+  fs.cpSync(distRoot, path.join(pendingCacheRoot, 'dist'), { recursive: true });
+  fs.writeFileSync(
+    path.join(pendingCacheRoot, 'state.json'),
+    `${JSON.stringify(state, null, 2)}\n`,
+  );
+}
+
+function availableSiteLanguages() {
+  return languageDefinitions;
+}
+
+function languageUrlsFor(versions, language, pageId = '', currentDoc = null) {
   const urls = {};
   for (const definition of availableSiteLanguages(versions)) {
     if (currentDoc) {
@@ -626,211 +1436,32 @@ function languageUrlsFor(versions, language, page = 'home', currentDoc = null) {
         urls[definition.id] = urlForDoc(translatedDoc);
         continue;
       }
-      const translatedVersion = versions.find((version) => (
-        version.documentsByLanguage[definition.id]?.length
-      ));
-      urls[definition.id] = urlForVersion(translatedVersion, definition.id);
+      urls[definition.id] = homeUrl(definition.id);
       continue;
     }
 
-    if (page === 'versions') {
-      urls[definition.id] = versionsUrl(definition.id);
-    } else if (page === 'downloads') {
-      urls[definition.id] = downloadsUrl(definition.id);
-    } else {
-      urls[definition.id] = homeUrl(definition.id);
-    }
+    urls[definition.id] = pageId
+      ? pageUrl(pageId, definition.id)
+      : homeUrl(definition.id);
   }
   return urls;
 }
 
-function renderHome(versions, language) {
-  const labels = ui[language];
-  const versionCount = language === 'en'
-    ? `${versions.length} Minecraft versions`
-    : `${versions.length} 个 Minecraft 版本`;
-
-  return renderShell({
-    title: 'CarpetPlus',
-    body: `
-      <div class="home container">
-        <header class="home-heading">
-          <h1>CarpetPlus</h1>
-          <p class="home-subtitle">${escapeHtml(labels.homeSubtitle)}</p>
-        </header>
-        <div class="home-actions">
-          <a class="home-version-button" href="${versionsUrl(language)}">
-            <span>${escapeHtml(labels.allVersions)}</span>
-            <small>${escapeHtml(versionCount)} →</small>
-          </a>
-          <a class="home-version-button" href="${downloadsUrl(language)}">
-            <span>${escapeHtml(labels.downloads)}</span>
-            <small>GitHub Releases · CurseForge · Modrinth →</small>
-          </a>
-        </div>
-      </div>`,
-    language,
-    languageUrls: languageUrlsFor(versions, language),
-  });
-}
-
-function renderDownloadsPage(versions, language) {
-  const labels = ui[language];
-  const items = [
-    {
-      label: 'GitHub Releases',
-      url: `${githubUrl}/releases`,
-      source: 'GitHub',
-    },
-    {
-      label: 'CurseForge',
-      url: 'https://www.curseforge.com/minecraft/mc-mods/carpetplus',
-      source: 'CurseForge',
-    },
-    {
-      label: 'Modrinth',
-      url: 'https://modrinth.com/mod/carpetplus-ohhapple',
-      source: 'Modrinth',
-    },
-  ].map((item) => `
-    <a class="version-row" href="${item.url}" target="_blank" rel="noreferrer">
-      <strong>${escapeHtml(item.label)}</strong>
-      <span class="version-row__status">${escapeHtml(item.source)} ↗</span>
-    </a>`).join('');
-
-  return renderShell({
-    title: labels.downloads,
-    body: `
-      <div class="versions-page container">
-        <h1>${escapeHtml(labels.downloads)}</h1>
-        <div class="version-list">${items}</div>
-      </div>`,
-    language,
-    languageUrls: languageUrlsFor(versions, language, 'downloads'),
-  });
-}
-
-function renderVersionsPage(versions, language) {
-  const labels = ui[language];
-  const items = versions.map((version, index) => {
-    const hasLanguage = Boolean(version.documentsByLanguage[language]?.length);
-    const targetLanguage = hasLanguage ? language : version.defaultLanguage;
-    const targetUrl = urlForVersion(version, targetLanguage);
-    const status = index === 0 ? labels.latest : labels.previousVersion;
-    const searchText = `${version.id} ${version.label}`.toLocaleLowerCase('zh-CN');
-    return `
-      <a class="version-row${hasLanguage ? '' : ' is-unavailable'}"
-         href="${targetUrl}"
-         data-version-search="${escapeHtml(searchText)}">
-        <span>
-          <strong>${escapeHtml(version.label)}</strong>
-          ${hasLanguage ? '' : `<small>${escapeHtml(labels.noDocsForLanguage)}</small>`}
-        </span>
-        <span class="version-row__status">${escapeHtml(status)}</span>
-      </a>`;
-  }).join('');
-
-  return renderShell({
-    title: labels.versions,
-    body: `
-      <div class="versions-page container">
-        <header class="versions-heading">
-          <h1>${escapeHtml(labels.allVersions)}</h1>
-          <div class="page-search"> 
-            <label class="page-search__field">
-              <span class="sr-only">${escapeHtml(labels.versionSearchPlaceholder)}</span>
-              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
-              <input type="search" data-version-search-input placeholder="${escapeHtml(labels.versionSearchPlaceholder)}" autocomplete="off">
-            </label>
-            <span class="page-search__count" data-version-search-count>${versions.length} ${language === 'en' ? 'versions' : '个版本'}</span>
-            <button class="page-search__clear" type="button" data-version-search-clear hidden>${escapeHtml(labels.clear)}</button>
-          </div>
-        </header>
-        <p class="page-search__empty" data-version-search-empty hidden>${escapeHtml(labels.noVersionResults)}</p>
-        <div class="version-list">${items}</div>
-      </div>`,
-    language,
-    languageUrls: languageUrlsFor(versions, language, 'versions'),
-  });
-}
-
-function renderRedirect(target, title, language = 'zh') {
+function renderRedirect(target, title, language) {
   const definition = languageDefinition(language);
-  const opening = language === 'en' ? 'Opening' : '正在打开';
+  const opening = ui[language].opening;
+  const targetJson = JSON.stringify(target).replaceAll('<', '\\u003c');
   return `<!doctype html>
-<html lang="${definition.htmlLang}">
+<html lang="${escapeHtml(definition.htmlLang)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="0;url=${escapeHtml(target)}">
-  <title>${escapeHtml(title)} | CarpetPlus</title>
+  <title>${escapeHtml(title)} | ${escapeHtml(siteHeaders[language].name)}</title>
 </head>
 <body>
-  <p>${opening} <a href="${escapeHtml(target)}">${escapeHtml(title)}</a>…</p>
-  <script>location.replace(${JSON.stringify(target)});</script>
-</body>
-</html>`;
-}
-
-function renderDocument(doc, versions) {
-  const labels = ui[doc.language];
-  const searchMode = doc.isRulesPage ? 'rules' : (doc.isCommandsPage ? 'commands' : '');
-  const searchPlaceholder = searchMode === 'rules'
-    ? labels.ruleSearchPlaceholder
-    : labels.commandSearchPlaceholder;
-  const searchEmpty = searchMode === 'rules'
-    ? labels.noRuleResults
-    : labels.noCommandResults;
-  const body = `
-    <div class="docs-layout container">
-      ${renderSidebar({ ...doc.version, allVersions: versions }, doc, labels)}
-      <article class="doc-article"${searchMode ? ` data-page-search="${searchMode}"` : ''}>
-        ${searchMode ? `
-          <div class="page-search">
-            <label class="page-search__field">
-              <span class="sr-only">${escapeHtml(searchPlaceholder)}</span>
-              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
-              <input type="search" data-page-search-input placeholder="${escapeHtml(searchPlaceholder)}" autocomplete="off">
-            </label>
-            <span class="page-search__count" data-page-search-count></span>
-            <button class="page-search__clear" type="button" data-page-search-clear hidden>${escapeHtml(labels.clear)}</button>
-          </div>
-          <p class="page-search__empty" data-page-search-empty hidden>${escapeHtml(searchEmpty)}</p>` : ''}
-        <div class="doc-content" data-doc-content>${doc.html}</div>
-        ${renderPagination({ ...doc, version: { ...doc.version, allVersions: versions } }, labels)}
-      </article>
-      <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
-    </div>`;
-
-  return renderShell({
-    title: doc.title,
-    description: `${doc.version.label} · ${doc.title} · CarpetPlus`,
-    body,
-    docsMode: true,
-    language: doc.language,
-    languageUrls: languageUrlsFor(versions, doc.language, 'docs', doc),
-  });
-}
-
-function renderNotFound(versions, language = 'zh') {
-  const labels = ui[language];
-  const latest = versions[0];
-  const target = urlForVersion(latest, language);
-  return `<!doctype html>
-<html lang="${languageDefinition(language).htmlLang}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(labels.notFound)} | CarpetPlus</title>
-  <link rel="stylesheet" href="${baseUrl}assets/site.css">
-</head>
-<body>
-  <main class="not-found">
-    <p class="not-found__code">404</p>
-    <h1>${escapeHtml(labels.notFound)}</h1>
-    <p>${escapeHtml(labels.notFoundBody)}</p>
-    <a class="not-found__link" href="${target}">${escapeHtml(labels.latestDocs)}</a>
-  </main>
+  <p>${escapeHtml(opening)} <a href="${escapeHtml(target)}">${escapeHtml(title)}</a>…</p>
+  <script>location.replace(${targetJson});</script>
 </body>
 </html>`;
 }
@@ -845,11 +1476,67 @@ async function main() {
     throw new Error('No documentation versions were provided by the collector.');
   }
 
+  const languageState = await loadLanguages(frameworkRoot);
+  languageDefinitions = languageState.definitions;
+  defaultLanguage = languageState.defaultLanguage;
+  ui = languageState.ui;
+  loadContent();
+  fs.rmSync(pendingCacheRoot, { recursive: true, force: true });
+
+  const versionStates = Object.fromEntries(
+    versions.map((version) => [version.id, versionSourceState(version)]),
+  );
+  const currentFrameworkSignature = frameworkSignature();
+  const cachedState = readBuildCache();
+  const currentVersionIds = new Set(versions.map((version) => version.id));
+  const removedCachedVersions = Object.keys(cachedState?.versions || {})
+    .filter((versionId) => !currentVersionIds.has(versionId));
+  const cacheCompatible = cachedState
+    && cachedState.frameworkSignature === currentFrameworkSignature
+    && removedCachedVersions.length === 0
+    && fs.existsSync(cacheDistRoot);
+  const routeGraphCompatible = cacheCompatible
+    && versions.every((version) => (
+      !cachedState.versions?.[version.id]
+      || cachedState.versions[version.id].routeSignature
+        === versionStates[version.id].routeSignature
+    ));
+  const canReuseHtml = cacheCompatible && routeGraphCompatible;
+  const buildVersionIds = canReuseHtml
+    ? versions
+      .filter((version) => (
+        !cachedState.versions?.[version.id]
+        || cachedState.versions[version.id].sourceHash
+          !== versionStates[version.id].sourceHash
+        || cachedState.versions[version.id].versionSignature
+          !== versionStates[version.id].versionSignature
+      ))
+      .map((version) => version.id)
+    : versions.map((version) => version.id);
+  const buildVersionSet = new Set(buildVersionIds);
+
   const markedApi = await loadMarked();
-  collectDocuments(versions, markedApi);
+  const documentStats = collectDocuments(
+    versions,
+    markedApi,
+    buildVersionIds,
+    cacheCompatible ? cachedState : null,
+    versionStates,
+  );
+  if (!versions.some((version) => version.documentsByLanguage[defaultLanguage]?.length)) {
+    throw new Error(`The default language "${defaultLanguage}" has no version documents.`);
+  }
 
   fs.rmSync(distRoot, { recursive: true, force: true });
+  if (canReuseHtml) {
+    fs.cpSync(cacheDistRoot, distRoot, { recursive: true });
+  }
   fs.mkdirSync(distRoot, { recursive: true });
+  for (const version of versions) {
+    if (buildVersionSet.has(version.id)) {
+      removeVersionOutput(version);
+    }
+  }
 
   copyFile(
     path.join(frameworkRoot, 'static', 'img', 'icon.png'),
@@ -865,6 +1552,9 @@ async function main() {
   );
 
   for (const version of versions) {
+    if (!buildVersionSet.has(version.id)) {
+      continue;
+    }
     for (const relativePath of version.allFiles) {
       if (/\.mdx?$/i.test(relativePath)) {
         continue;
@@ -875,53 +1565,120 @@ async function main() {
       );
     }
     for (const doc of version.allDocuments) {
+      const labels = ui[doc.language];
+      const pageContext = createPageContext(versions, doc.language, 'docs', doc);
+      const search = renderDocumentSearchControls(doc, labels);
+      const sidebarHtml = renderSidebar(
+        { ...doc.version, allVersions: versions },
+        doc,
+        labels,
+      );
+      const outlineHtml = renderPageOutline(doc, labels);
+      const paginationHtml = renderPagination(
+        { ...doc, version: { ...doc.version, allVersions: versions } },
+        labels,
+      );
       const target = outputFileForDoc(doc);
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, renderDocument(doc, versions));
+      fs.writeFileSync(
+        target,
+        renderDocumentPage(
+          doc,
+          pageContext,
+          sidebarHtml,
+          outlineHtml,
+          paginationHtml,
+          search,
+        ),
+      );
     }
   }
 
   for (const definition of availableSiteLanguages(versions)) {
     const prefix = languagePrefix(definition.id);
-    const latest = versions.find((version) => version.documentsByLanguage[definition.id]?.length);
+    const latest = versions.find((version) => version.documentsByLanguage[definition.id]?.length)
+      || versions[0];
     const latestUrl = urlForVersion(latest, definition.id);
-    writeFile(path.join(prefix, 'index.html'), renderHome(versions, definition.id));
-    writeFile(
-      path.join(prefix, 'versions', 'index.html'),
-      renderVersionsPage(versions, definition.id),
-    );
-    writeFile(
-      path.join(prefix, 'downloads', 'index.html'),
-      renderDownloadsPage(versions, definition.id),
-    );
+    for (const page of contentPages[definition.id]) {
+      const context = createPageContext(
+        versions,
+        definition.id,
+        page.path ? page.id : '',
+      );
+      const html = renderMarkdownPage(page, context, markedApi);
+      writeFile(
+        path.join(prefix, page.path, 'index.html'),
+        html,
+      );
+    }
     writeFile(
       path.join(prefix, 'docs', 'index.html'),
       renderRedirect(latestUrl, `${latest.label} ${ui[definition.id].docs}`, definition.id),
     );
   }
-  writeFile(
-    path.join('assets', 'search-index.json'),
-    `${JSON.stringify(versions.flatMap((version) => version.allDocuments.map((doc) => ({
-      version: version.id,
-      label: version.label,
-      language: doc.language,
-      title: doc.title,
-      url: urlForDoc(doc),
-      text: doc.searchText,
-    }))), null, 2)}\n`,
-  );
-  writeFile('404.html', renderNotFound(versions, 'zh'));
-  if (versions.some((version) => version.documentsByLanguage.en?.length)) {
-    writeFile(path.join('en', '404.html'), renderNotFound(versions, 'en'));
+  for (const definition of availableSiteLanguages(versions)) {
+    const latest = versions.find((version) => version.documentsByLanguage[definition.id]?.length)
+      || versions[0];
+    writeFile(
+      path.join(languagePrefix(definition.id), '404.html'),
+      renderNotFoundPage(
+        createPageContext(versions, definition.id),
+        urlForVersion(latest, definition.id),
+      ),
+    );
   }
   writeFile('.nojekyll', '');
 
+  saveBuildCache({
+    schema: BUILD_CACHE_SCHEMA,
+    frameworkSignature: currentFrameworkSignature,
+    versions: Object.fromEntries(versions.map((version) => [
+      version.id,
+      {
+        sourceHash: versionStates[version.id].sourceHash,
+        routeSignature: versionStates[version.id].routeSignature,
+        versionSignature: versionStates[version.id].versionSignature,
+        documents: version.allDocuments.map(serializeCachedDocument),
+      },
+    ])),
+  });
+
   const pageCount = versions.reduce((total, version) => total + version.allDocuments.length, 0);
   console.log(`Built ${pageCount} documentation page(s) across ${versions.length} version(s).`);
+  console.log(
+    `Reused ${versions.length - buildVersionIds.length} version(s); `
+    + `rebuilt ${buildVersionIds.length} version(s).`,
+  );
+  console.log(
+    `Reused ${documentStats.reusedDocumentCount} rendered document(s); `
+    + `rendered ${documentStats.renderedDocumentCount} document(s).`,
+  );
   console.log(`Base URL: ${baseUrl}`);
 }
 
-main().catch((error) => {
-  console.error(error.stack || error.message);
-  process.exitCode = 1;
-});
+async function buildSite({ root = process.cwd() } = {}) {
+  frameworkRoot = path.resolve(root);
+  distRoot = path.join(frameworkRoot, 'dist');
+  versionsFile = path.join(frameworkRoot, 'versions.generated.json');
+  docsRoot = path.join(frameworkRoot, 'docs-branches');
+  contentRoot = path.join(frameworkRoot, 'content');
+  cacheRoot = path.resolve(
+    frameworkRoot,
+    process.env.SITE_CACHE_ROOT || 'build/site-cache',
+  );
+  cacheDistRoot = path.join(cacheRoot, 'dist');
+  cacheStateFile = path.join(cacheRoot, 'state.json');
+  pendingCacheRoot = `${cacheRoot}-pending`;
+
+  await main();
+}
+
+export { loadLanguages };
+
+if (process.argv[1]
+    && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  buildSite().catch((error) => {
+    console.error(error.stack || error.message);
+    process.exitCode = 1;
+  });
+}

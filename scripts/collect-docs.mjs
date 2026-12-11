@@ -2,11 +2,13 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const frameworkRoot = process.cwd();
-const repositoryRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-  cwd: frameworkRoot,
-  encoding: 'utf8',
-}).trim();
+const frameworkRoot = path.resolve(process.env.DOCS_OUTPUT_ROOT || process.cwd());
+const repositoryRoot = process.env.DOCS_REPOSITORY_ROOT
+  ? path.resolve(process.env.DOCS_REPOSITORY_ROOT)
+  : execFileSync('git', ['rev-parse', '--show-toplevel'], {
+    cwd: frameworkRoot,
+    encoding: 'utf8',
+  }).trim();
 const outputRoot = path.join(frameworkRoot, 'docs-branches');
 const versionsFile = path.join(frameworkRoot, 'versions.generated.json');
 const currentBranch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
